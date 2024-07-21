@@ -1,14 +1,14 @@
 ﻿#include "VulkanCommandBuffer.h"
-
-#include <cassert>
-
 #include "VulkanDevice.h"
+#include <cassert>
+#include <iostream>
 
 FVulkanCmdBuffer::FVulkanCmdBuffer(FVulkanDevice* InDevice, FVulkanCommandBufferPool* InCommandBufferPool, bool bInIsUploadOnly)
-    : Device(InDevice)
+    : State(EState::NotAllocated)
+    , Device(InDevice)
     , CommandBufferHandle(VK_NULL_HANDLE)
     , CommandBufferPool(InCommandBufferPool)
-    , State(EState::NotAllocated)
+    , Fence(nullptr)
 {
     {
         // FScopeLock ScopeLock(CommandBufferPool->GetCS()); // TODO: When multi-thread, protect access to the Pool, as multiple threads allocating from same pool is undefined behavior 
@@ -16,12 +16,23 @@ FVulkanCmdBuffer::FVulkanCmdBuffer(FVulkanDevice* InDevice, FVulkanCommandBuffer
     }
 
     // TODO: This fence allows host to wait for CommandBuffer completion
-    // Fence = Device->GetFenceManager().AllocateFence();
+    Fence = Device->GetFenceManager().AllocateFence();
 }
 
 FVulkanCmdBuffer::~FVulkanCmdBuffer()
 {
-    // TODO: Release the fence, unreal creates a Fence for every command buffer
+    VulkanRHI::FFenceManager& FenceManager = Device->GetFenceManager();
+    if (State == EState::Submitted)
+    {
+        // Wait 33ms
+        constexpr uint64_t WaitForCmdBufferInNanoSeconds = 33LL * 1000LL * 1000LL;
+        FenceManager.WaitAndReleaseFence(Fence, WaitForCmdBufferInNanoSeconds);
+    }
+    else
+    {
+        // Just free the fence, CmdBuffer was not submitted
+        FenceManager.ReleaseFence(Fence);
+    }
     
     if (IsAllocated())
     {
@@ -34,7 +45,7 @@ void FVulkanCmdBuffer::AllocMemory()
     // Assumes we are inside a lock for the pool
     assert(State == EState::NotAllocated);
 
-    constexpr VkCommandBufferAllocateInfo AllocateBufferInfo
+    const VkCommandBufferAllocateInfo AllocateBufferInfo
     {
         VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
         nullptr,
@@ -72,7 +83,11 @@ void FVulkanCmdBuffer::Begin()
         }
         else
         {
-            assert(State == EState::ReadyForBegin, "Can't Begin as we're NOT ready! CmdBuffer 0x%p State=%d", CommandBufferHandle, (uint32_t)State);
+            assert(State == EState::ReadyForBegin);
+            if (State != EState::ReadyForBegin)
+            {
+                std::cerr << "Can't Begin as we're NOT ready! CmdBuffer 0x" << std::hex << CommandBufferHandle << std::dec << " State=" << static_cast<uint32_t>(State) << std::endl;
+            }
         }
         State = EState::IsInsideBegin;
     }
@@ -96,8 +111,63 @@ void FVulkanCmdBuffer::Begin()
 void FVulkanCmdBuffer::End()
 {
     assert(IsOutsideRenderPass());
-    VulkanRHI::vkFreeCommandBuffers(Device->GetInstanceHandle(), CommandBufferPool->GetHandle(), 1, &CommandBufferHandle);
+    VulkanRHI::vkEndCommandBuffer(CommandBufferHandle);
     State = EState::HasEnded;
+}
+
+void FVulkanCmdBuffer::MarkSemaphoresAsSubmitted()
+{
+    WaitFlags.clear();
+    // Move to pending delete list
+    SubmittedWaitSemaphores = WaitSemaphores;
+    WaitSemaphores.clear();
+}
+
+void FVulkanCmdBuffer::AddWaitSemaphore(VkPipelineStageFlags InWaitFlags, const std::vector<VulkanRHI::FSemaphore*>& InWaitSemaphores)
+{
+    // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPipelineStageFlagBits.html
+    // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkSubmitInfo.html
+    for (VulkanRHI::FSemaphore* Semaphore : InWaitSemaphores)
+    {
+        WaitFlags.push_back(InWaitFlags);
+        Semaphore->AddRef();
+
+        // Check that semaphore is not already added
+        const uint64_t OccurrencesCount = std::count(WaitSemaphores.begin(), WaitSemaphores.end(), Semaphore); 
+        assert(OccurrencesCount == 0);
+
+        WaitSemaphores.push_back(Semaphore);
+    }
+}
+
+void FVulkanCmdBuffer::AddWaitSemaphore(VkPipelineStageFlags InWaitFlags, VulkanRHI::FSemaphore* InWaitSemaphores)
+{
+    AddWaitSemaphore(InWaitFlags, std::vector<VulkanRHI::FSemaphore*>{ InWaitSemaphores });
+}
+
+void FVulkanCmdBuffer::RefreshFenceStatus()
+{
+    if (State == EState::Submitted)
+    {
+        VulkanRHI::FFenceManager* FenceManager = Fence->GetOwner();
+        if (FenceManager->IsFenceSignaled(Fence))
+        {
+            for (VulkanRHI::FSemaphore* Semaphore : SubmittedWaitSemaphores)
+            {
+                Semaphore->Release();
+            }
+            SubmittedWaitSemaphores.clear();
+
+            FenceManager->ResetFence(Fence);
+
+            // Change state at the end to be safe
+            State = EState::NeedReset;
+        }
+    }
+    else
+    {
+        assert(!Fence->IsSignaled());
+    }
 }
 
 FVulkanCommandBufferPool::FVulkanCommandBufferPool(FVulkanDevice* InDevice, FVulkanCommandBufferManager& InMgr)
@@ -120,6 +190,18 @@ FVulkanCommandBufferPool::~FVulkanCommandBufferPool()
 
     VulkanRHI::vkDestroyCommandPool(Device->GetInstanceHandle(), Handle, nullptr);
     Handle = VK_NULL_HANDLE;
+}
+
+void FVulkanCommandBufferPool::RefreshFenceStatus(const FVulkanCmdBuffer* SkipCmdBuffer) const
+{
+    // FScopeLock ScopeLock(&CS); TODO: Multi-thread
+    for (FVulkanCmdBuffer* CmdBuffer : CmdBuffers)
+    {
+        if (CmdBuffer != SkipCmdBuffer)
+        {
+            CmdBuffer->RefreshFenceStatus();
+        }
+    }
 }
 
 FVulkanCmdBuffer* FVulkanCommandBufferPool::Create(bool bIsUploadOnly)
@@ -159,4 +241,39 @@ void FVulkanCommandBufferPool::Create(uint32_t QueueFamilyIndex)
         QueueFamilyIndex
     };
     VulkanRHI::vkCreateCommandPool(Device->GetInstanceHandle(), &CreateInfo, nullptr, &Handle);
+}
+
+FVulkanCommandBufferManager::FVulkanCommandBufferManager(FVulkanDevice* InDevice, FVulkanQueue* InQueue)
+    : Device(InDevice)
+    , Pool(InDevice, *this)
+    , Queue(InQueue)
+    , CommandBuffer(nullptr)
+{
+    assert(Device);
+
+    // Create the backing VkCommandPool object
+    Pool.Create(InQueue->GetFamilyIndex());
+
+    // Alloc a command buffer
+    CommandBuffer = Pool.Create(false);
+}
+
+void FVulkanCommandBufferManager::Init() const
+{
+    CommandBuffer->Begin();
+}
+
+FVulkanCmdBuffer* FVulkanCommandBufferManager::GetCommandBuffer() const
+{
+    return CommandBuffer;
+}
+
+void FVulkanCommandBufferManager::SubmitCommandBuffer() const
+{
+    if (!CommandBuffer->IsSubmitted() && CommandBuffer->HasBegun())
+    {
+        CommandBuffer->End();
+    }
+
+    Queue->Submit(CommandBuffer, 0, nullptr);
 }

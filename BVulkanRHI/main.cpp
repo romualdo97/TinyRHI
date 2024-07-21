@@ -22,6 +22,9 @@ int main(int argc, char* argv[])
 
     // Experiments not done post logical device init, just a place to put code
     VulkanRHI->DoExperimentsSetup();
+
+    // Show after the SwapChain images were cleared, otherwise you see a white window briefly before seeing the cleared images
+    Window.Show();
     
     while (!FGenericApp::HasRequestedExit())
     {

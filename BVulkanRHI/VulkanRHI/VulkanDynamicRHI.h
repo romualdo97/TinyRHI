@@ -4,6 +4,8 @@
 
 #include "VulkanThirdParty.h"
 
+class FVulkanSwapChain;
+class FVulkanCommandBufferManager;
 class FVulkanDevice;
 
 /** The interface which is implemented by the dynamically bound RHI. */
@@ -37,4 +39,6 @@ protected:
     std::vector<const char*> InstanceExtensions;
 
     FVulkanDevice* Device;
+    FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
+    FVulkanSwapChain* SwapChain; // Unreal does this in a Viewport object
 };

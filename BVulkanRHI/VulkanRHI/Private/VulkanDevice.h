@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "VulkanMemory.h"
 #include "../VulkanDynamicRHI.h"
 #include "../RHIDefinitions.h"
 
@@ -22,6 +23,51 @@ private:
     friend class FVulkanDevice;
 };
 
+namespace VulkanRHI
+{
+    class FDeferredDeletionQueue2 : public FDeviceChild // NOLINT(cppcoreguidelines-special-member-functions)
+    {
+    public:
+        FDeferredDeletionQueue2(FVulkanDevice* InDevice);
+        ~FDeferredDeletionQueue2();
+        
+        enum class EType
+        {
+            Semaphore
+        };
+        
+        template <typename T>
+        void EnqueueResource(EType Type, T Handle)
+        {
+            static_assert(sizeof(T) <= sizeof(uint64_t), "Vulkan resource handle type size too large.");
+            EnqueueGenericResource(Type, (uint64_t)Handle);
+        }
+        
+        void ReleaseResources(bool bDeleteImmediately = false);
+        void Clear();
+        
+    private:
+        void EnqueueGenericResource(EType Type, uint64_t Handle);
+
+        struct FEntry
+        {
+            bool operator==(const FEntry& Other) const { return StructureType == Other.StructureType && Handle == Other.Handle; }
+            
+            EType StructureType;
+            // uint32 FrameNumber;
+            // uint64 FenceCounter;
+            // FVulkanCmdBuffer* CmdBuffer;
+            
+            uint64_t Handle;
+            // FVulkanAllocation Allocation;
+            // FDeviceMemoryAllocation* DeviceMemoryAllocation;
+        };
+        
+        // FCriticalSection CS; // TODO: Multi-thread
+        std::vector<FEntry> Entries;
+    };
+}
+
 class FVulkanDevice  // NOLINT(cppcoreguidelines-special-member-functions)
 {
 public:
@@ -33,33 +79,24 @@ public:
     void PrepareForDestroy();
     void Destroy();
     void WaitUntilIdle();
-
-    VkPhysicalDevice GetGpu() const
-    {
-        return Gpu;
-    }
-    
-    VkDevice GetInstanceHandle() const
-    {
-        return Device;
-    }
-
     void SetupPresentQueue(VkSurfaceKHR Surface);
     
-    FVulkanQueue* GetGraphicsQueue() const
-    {
-        return GfxQueue;
-    }
-
-    FVulkanQueue* GetPresentQueue() const
-    {
-        return PresentQueue;
-    }
+    VkPhysicalDevice GetGpu() const { return Gpu; }
+    VkDevice GetInstanceHandle() const { return Device; }
+    FVulkanQueue* GetGraphicsQueue() const { return GfxQueue; }
+    FVulkanQueue* GetPresentQueue() const { return PresentQueue; }
+    VulkanRHI::FDeferredDeletionQueue2& GetDeferredDeletionQueue() { return DeferredDeletionQueue; }
+    VulkanRHI::FFenceManager& GetFenceManager() { return FenceManager; }
+    
 private:
     VkDevice Device;
     VkPhysicalDevice Gpu;
     VkPhysicalDeviceProperties GpuProps;
 
+    VulkanRHI::FDeferredDeletionQueue2 DeferredDeletionQueue;
+
+    VulkanRHI::FFenceManager FenceManager;
+    
     FVulkanQueue* GfxQueue;
     FVulkanQueue* PresentQueue;
 

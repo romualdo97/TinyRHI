@@ -76,11 +76,71 @@ void FVulkanPhysicalDeviceFeatures::Query(VkPhysicalDevice PhysicalDevice, uint3
     FVulkanPlatform::RestrictEnabledPhysicalDeviceFeatures(this);
 }
 
+namespace VulkanRHI
+{
+    FDeferredDeletionQueue2::FDeferredDeletionQueue2(FVulkanDevice* InDevice)
+        : FDeviceChild(InDevice)
+    {
+        
+    }
+
+    FDeferredDeletionQueue2::~FDeferredDeletionQueue2()
+    {
+        assert(Entries.empty());
+    }
+    
+    void FDeferredDeletionQueue2::ReleaseResources(bool bDeleteImmediately)
+    {
+        // FScopeLock ScopeLock(&CS); TODO: Mult-thread
+
+        const VkDevice DeviceHandle = Device->GetInstanceHandle();
+        for (uint32_t Index = 0; Index < Entries.size(); ++Index)
+        {
+            const FEntry& Entry = Entries[Index];
+
+            // TODO: Handle bDeleteImmediately
+            switch (Entry.StructureType)
+            {
+            case EType::Semaphore:
+                VulkanRHI::vkDestroySemaphore(DeviceHandle, (VkSemaphore)Entry.Handle, nullptr);
+                break;
+            }
+
+            Entries.erase(Entries.begin() + Index);
+            --Index;
+        }
+    }
+
+    void FDeferredDeletionQueue2::Clear()
+    {
+        ReleaseResources(true);
+    }
+    
+    void FDeferredDeletionQueue2::EnqueueGenericResource(EType Type, uint64_t Handle)
+    {
+        FEntry Entry{};
+        Entry.StructureType = Type;
+        Entry.Handle = Handle;
+
+        // TODO: Multi-thread
+        // { FScopeLock ScopeLock(&CS); }
+        
+        const uint64_t OccurrencesCount = std::count(Entries.begin(), Entries.end(), Entry);
+        assert(OccurrencesCount == 0);
+        
+        Entries.push_back(Entry);
+    }
+}
+
+
 FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
-    : Device(VK_NULL_HANDLE),
-    Gpu(InGpu),
-    GpuProps(),
-    PhysicalDeviceFeatures()
+    : Device(VK_NULL_HANDLE)
+    , Gpu(InGpu)
+    , GpuProps()
+    , DeferredDeletionQueue(this)
+    , GfxQueue(VK_NULL_HANDLE)
+    , PresentQueue(VK_NULL_HANDLE)
+    , PhysicalDeviceFeatures()
 {
     RHI = InRHI;
 
@@ -138,7 +198,10 @@ void FVulkanDevice::InitGPU()
     PhysicalDeviceFeatures.Query(Gpu, RHI->GetApiVersion());
     
     CreateDevice();
+
     FVulkanPlatform::InitDevice(this); // In unreal, does nothing for Windows
+
+    FenceManager.Init(this);
 }
 
 void FVulkanDevice::CreateDevice()

@@ -166,11 +166,14 @@ void FGenericWindow::Initialize()
         std::cerr << "Error creating window" << std::endl;
         return;
     }
-    
-    ::ShowWindow(HWnd, SW_SHOW);
 }
 
 void FGenericWindow::Destroy()
 {
     ::DestroyWindow(HWnd);
+}
+
+void FGenericWindow::Show()
+{
+    ::ShowWindow(HWnd, SW_SHOW);
 }

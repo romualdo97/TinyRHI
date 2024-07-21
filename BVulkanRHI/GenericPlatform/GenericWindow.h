@@ -35,6 +35,7 @@ public:
     ~FGenericWindow();
     void Initialize();
     void Destroy();
+    void Show();
     void* GetOSWindowHandle() const { return HWnd; }
 private:
     HWND HWnd;

@@ -232,6 +232,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanCommandBuffer.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanExtensions.cpp" />
+    <ClCompile Include="VulkanRHI\Private\VulkanMemory.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanQueue.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanDevice.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanDynamicRHI.cpp" />
@@ -317,6 +318,7 @@
     <ClInclude Include="VulkanRHI\Private\VulkanCommandBuffer.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandsDirect.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanExtensions.h" />
+    <ClInclude Include="VulkanRHI\Private\VulkanMemory.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanQueue.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanDevice.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanGenericPlatform.h" />
