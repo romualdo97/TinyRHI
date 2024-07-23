@@ -13,7 +13,7 @@
 #include "VulkanSwapChain.h"
 
 static void* GOsWindowHandle = nullptr;
-const VulkanRHI::FSemaphore* GImageAvailableSemaphore;
+VulkanRHI::FSemaphore* GImageAvailableSemaphore;
 
 static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
 {
@@ -125,15 +125,15 @@ void FVulkanDynamicRHI::CreateInstance()
     };
 
     InstanceExtensions = FVulkanInstanceExtension::GetSupportedAndActiveExtensions();
-    const auto NumInstanceExtensions = static_cast<uint32_t>(InstanceExtensions.size());
-    
+    InstanceLayers = SetupInstanceLayers();
+
     const VkInstanceCreateInfo InstanceCreateInfo
     {
         VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         nullptr, 0,
         &ApplicationInfo,
-        0, nullptr,
-        NumInstanceExtensions, InstanceExtensions.data()
+        static_cast<uint32_t>(InstanceLayers.size()), InstanceLayers.data(),
+        static_cast<uint32_t>(InstanceExtensions.size()), InstanceExtensions.data()
     };
 
     const VkResult Result = VulkanRHI::vkCreateInstance(&InstanceCreateInfo, nullptr, &Instance);
@@ -202,7 +202,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
 
         const VkImageMemoryBarrier BarrierFromPresentToClear
         {
-            VK_STRUCTURE_TYPE_MEMORY_BARRIER,
+            VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
             nullptr,
             VK_ACCESS_MEMORY_READ_BIT,
             VK_ACCESS_MEMORY_WRITE_BIT,
@@ -232,7 +232,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
         // Cmd: Transition image layout from transfer to presentation
         const VkImageMemoryBarrier BarrierFromClearToPresent
         {
-            VK_STRUCTURE_TYPE_MEMORY_BARRIER,
+            VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
             nullptr,
             VK_ACCESS_MEMORY_WRITE_BIT,
             VK_ACCESS_MEMORY_READ_BIT,
@@ -263,18 +263,21 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
 
 void FVulkanDynamicRHI::DoExperimentsTick()
 {
+    // https://www.reddit.com/r/vulkan/comments/m94m9r/how_do_i_avoid_reacquiring_the_image_im_already/
+    // Investigate more between Acquire and Present synchronizations
+        
+    VkSemaphore ImageAvailableSemaphoreHandle = GImageAvailableSemaphore->GetHandle();
+    VkSwapchainKHR SwapChainHandle = SwapChain->GetHandle();
+    
     // Acquire an image from the presentation engine
     uint32_t AcquiredImageIndex;
     VulkanRHI::vkAcquireNextImageKHR(
         Device->GetInstanceHandle(),
-        SwapChain->GetHandle(),
+        SwapChainHandle,
         UINT64_MAX,
-        GImageAvailableSemaphore->GetHandle(), // Signaled when an image is available
+        ImageAvailableSemaphoreHandle, // Signaled when an image is available
         VK_NULL_HANDLE,
         &AcquiredImageIndex);
-
-    VkSemaphore ImageAvailableSemaphoreHandle = GImageAvailableSemaphore->GetHandle();
-    VkSwapchainKHR SwapChainHandle = SwapChain->GetHandle();
     
     VkResult Results;
     const VkPresentInfoKHR PresentInfo
@@ -299,8 +302,6 @@ void FVulkanDynamicRHI::Shutdown()
     
     delete GImageAvailableSemaphore;
 
-    Device->GetDeferredDeletionQueue().Clear();
-    
     SwapChain->Destroy();
     
     CommandBufferManager->RefreshFenceStatus(nullptr);

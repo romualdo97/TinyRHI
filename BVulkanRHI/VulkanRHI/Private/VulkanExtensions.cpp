@@ -70,8 +70,12 @@ std::vector<const char*> FVulkanDeviceExtension::GetSupportedAndActiveExtensions
     // List all desired extensions
     std::vector<const char*> OutExtensions;
 
+    // Generic simple extensions:
     OutExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
+    // Debug extension:
+    OutExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    
     FVulkanPlatform::GetDeviceExtensions(OutExtensions);
 
     // Check support

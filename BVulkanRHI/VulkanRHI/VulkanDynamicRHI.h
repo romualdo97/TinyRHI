@@ -27,6 +27,8 @@ public:
 
     void Init();
     void Shutdown();
+
+    std::vector<const char*> SetupInstanceLayers();
     
     uint32_t GetApiVersion() const { return ApiVersion; }
     
@@ -37,6 +39,7 @@ protected:
     uint32_t ApiVersion = 0;
     VkInstance Instance;
     std::vector<const char*> InstanceExtensions;
+    std::vector<const char*> InstanceLayers;
 
     FVulkanDevice* Device;
     FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object

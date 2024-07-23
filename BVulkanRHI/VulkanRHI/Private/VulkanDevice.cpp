@@ -254,8 +254,8 @@ void FVulkanDevice::CreateDevice()
         CurrQueue.queueFamilyIndex = FamilyIndex;
         CurrQueue.queueCount = 1;
         
-        constexpr float Priorities[1]{ 1.0f };
-        CurrQueue.pQueuePriorities = Priorities;
+        constexpr float Priorities{ 1.0f };
+        CurrQueue.pQueuePriorities = &Priorities;
     }
     
     DeviceCreateInfo.queueCreateInfoCount = static_cast<uint32_t>(QueueFamilyInfos.size());
@@ -286,8 +286,12 @@ void FVulkanDevice::PrepareForDestroy()
 
 void FVulkanDevice::Destroy()
 {
+    DeferredDeletionQueue.Clear();
+    
     delete GfxQueue;
 
+    FenceManager.Deinit();
+    
     VulkanRHI::vkDestroyDevice(Device, nullptr);
     Device = VK_NULL_HANDLE;
 }

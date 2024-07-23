@@ -25,13 +25,20 @@ int main(int argc, char* argv[])
 
     // Show after the SwapChain images were cleared, otherwise you see a white window briefly before seeing the cleared images
     Window.Show();
-    
+
+    uint32_t FrameCount = 0;
     while (!FGenericApp::HasRequestedExit())
     {
         // Pump messages from operating system, including input
         FGenericApp::PumpMessages();
 
         VulkanRHI->DoExperimentsTick();
+
+        ++FrameCount;
+        if (FrameCount >= 2)
+        {
+            FGenericApp::RequestExit();
+        }
     }
 
     VulkanRHI->Shutdown();
