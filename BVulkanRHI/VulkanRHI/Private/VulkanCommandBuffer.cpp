@@ -83,11 +83,11 @@ void FVulkanCmdBuffer::Begin()
         }
         else
         {
-            assert(State == EState::ReadyForBegin);
             if (State != EState::ReadyForBegin)
             {
                 std::cerr << "Can't Begin as we're NOT ready! CmdBuffer 0x" << std::hex << CommandBufferHandle << std::dec << " State=" << static_cast<uint32_t>(State) << std::endl;
             }
+            assert(State == EState::ReadyForBegin);
         }
         State = EState::IsInsideBegin;
     }
@@ -263,17 +263,26 @@ void FVulkanCommandBufferManager::Init() const
     CommandBuffer->Begin();
 }
 
+void FVulkanCommandBufferManager::WaitForCmdBuffer(FVulkanCmdBuffer* CmdBuffer, uint64_t TimeInSecondsToWait) const
+{
+    // FScopeLock ScopeLock(&Pool.CS); TODO: Multi-thread
+    assert(CmdBuffer->IsSubmitted());
+    const bool bSuccess = Device->GetFenceManager().WaitForFence(CmdBuffer->Fence, TimeInSecondsToWait * 1000000000);
+    assert(bSuccess);
+    CmdBuffer->RefreshFenceStatus(); 
+}
+
 FVulkanCmdBuffer* FVulkanCommandBufferManager::GetCommandBuffer() const
 {
     return CommandBuffer;
 }
 
-void FVulkanCommandBufferManager::SubmitCommandBuffer() const
+void FVulkanCommandBufferManager::SubmitCommandBuffer(uint32_t NumSignalSemaphores /*= 0*/, VkSemaphore* SignalSemaphores /*= nullptr*/) const
 {
     if (!CommandBuffer->IsSubmitted() && CommandBuffer->HasBegun())
     {
         CommandBuffer->End();
     }
 
-    Queue->Submit(CommandBuffer, 0, nullptr);
+    Queue->Submit(CommandBuffer, NumSignalSemaphores, SignalSemaphores);
 }

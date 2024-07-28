@@ -59,11 +59,11 @@ namespace VulkanRHI
     void FFenceManager::Deinit() const
     {
         // FScopeLock Lock(&FenceLock); // TODO: Multi-thread support
-        assert(UsedFences.empty());
         if (!UsedFences.empty())
         {
             std::cerr << "No all fences are done" << std::endl;        
         }
+        assert(UsedFences.empty());
 
         for (FFence* Fence : FreeFences)
         {

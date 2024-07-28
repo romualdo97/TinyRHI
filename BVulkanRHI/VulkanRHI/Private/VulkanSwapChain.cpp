@@ -62,7 +62,7 @@ FVulkanSwapChain::FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevic
     if ((SurfaceCapabilities.maxImageCount > 0) &&
         (RequestedNumBuffers > SurfaceCapabilities.maxImageCount))
     {
-        RequestedNumBuffers = SurfaceCapabilities.minImageCount;
+        RequestedNumBuffers = SurfaceCapabilities.maxImageCount;
     }
 
     const VkExtent2D RequestedExtent

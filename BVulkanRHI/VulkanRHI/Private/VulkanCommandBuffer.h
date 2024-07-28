@@ -43,7 +43,7 @@ public:
     bool HasEnded() const { return State == EState::HasEnded; }
     bool IsSubmitted() const { return State == EState::Submitted; }
     bool IsAllocated() const { return State != EState::NotAllocated; }
-    
+
 private:
     enum class EState : uint8_t
     {
@@ -107,14 +107,16 @@ public:
     ~FVulkanCommandBufferManager() = default;
 
     void Init() const;
+    
+    void WaitForCmdBuffer(FVulkanCmdBuffer* CmdBuffer, uint64_t TimeInSecondsToWait = 10) const;
 
     // TODO: Mimic unreal here, they have an Upload and Active Commands buffer
     FVulkanCmdBuffer* GetCommandBuffer() const;
-    void SubmitCommandBuffer() const;
+    void SubmitCommandBuffer(uint32_t NumSignalSemaphores = 0, VkSemaphore* SignalSemaphores = nullptr) const;
 
     void RefreshFenceStatus(const FVulkanCmdBuffer* SkipCmdBuffer) const { Pool.RefreshFenceStatus(SkipCmdBuffer); }
     VkCommandPool GetHandle() const { return Pool.GetHandle(); }
-    
+
 private:
     FVulkanDevice* Device;
     FVulkanCommandBufferPool Pool;

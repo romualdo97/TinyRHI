@@ -1,19 +1,23 @@
 // ReSharper disable CppInconsistentNaming
 // ReSharper disable CppMemberFunctionMayBeConst
+
 #include "../VulkanDynamicRHI.h"
 #include "VulkanCommandsDirect.h"
-#include <cassert>
-#include <iostream>
-#include <vector>
-
 #include "VulkanCommandBuffer.h"
 #include "VulkanDevice.h"
 #include "VulkanExtensions.h"
 #include "VulkanQueue.h"
 #include "VulkanSwapChain.h"
+#include "Utils/HostTimer.h"
+#include "Utils/AcquirePresentPair.h"
+
+#include <cassert>
+#include <iostream>
+#include <string>
+#include <vector>
 
 static void* GOsWindowHandle = nullptr;
-VulkanRHI::FSemaphore* GImageAvailableSemaphore;
+FAcquirePresentPair* GAcquirePresentPair;
 
 static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
 {
@@ -199,7 +203,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
             0, 1,
             0, 1
         };
-
+    
         const VkImageMemoryBarrier BarrierFromPresentToClear
         {
             VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
@@ -228,7 +232,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
         // Cmd: Clear color
         VkClearColorValue ClearColorValue = { { 1.0f, 0.67f, 0.5f, 0.0f } };
         VulkanRHI::vkCmdClearColorImage(CommandBuffer->GetHandle(), Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &ClearColorValue, 1, &ImageSubresourceRange);
-
+    
         // Cmd: Transition image layout from transfer to presentation
         const VkImageMemoryBarrier BarrierFromClearToPresent
         {
@@ -254,41 +258,39 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
             nullptr,
             1,
             &BarrierFromClearToPresent);
-
+    
     }
 
     CommandBufferManager->SubmitCommandBuffer();
-    GImageAvailableSemaphore = new VulkanRHI::FSemaphore{ *Device };
+
+    GAcquirePresentPair = new FAcquirePresentPair{ Device, SwapChain->GetHandle() };
 }
 
 void FVulkanDynamicRHI::DoExperimentsTick()
 {
     // https://www.reddit.com/r/vulkan/comments/m94m9r/how_do_i_avoid_reacquiring_the_image_im_already/
     // Investigate more between Acquire and Present synchronizations
-        
-    VkSemaphore ImageAvailableSemaphoreHandle = GImageAvailableSemaphore->GetHandle();
-    VkSwapchainKHR SwapChainHandle = SwapChain->GetHandle();
-    
-    // Acquire an image from the presentation engine
-    uint32_t AcquiredImageIndex;
-    VulkanRHI::vkAcquireNextImageKHR(
-        Device->GetInstanceHandle(),
-        SwapChainHandle,
-        UINT64_MAX,
-        ImageAvailableSemaphoreHandle, // Signaled when an image is available
-        VK_NULL_HANDLE,
-        &AcquiredImageIndex);
-    
-    VkResult Results;
-    const VkPresentInfoKHR PresentInfo
+    // (See the google doc for a very detailed study)
+
+    static uint64_t FrameCount = 1;
+    std::cout << "FrameCount: " << FrameCount << std::endl;
+    FScopedTimer FrameTimer{ __FUNCTION__ };
+
+    GAcquirePresentPair->DoAcquire();
+    GAcquirePresentPair->DoSubmit(CommandBufferManager);
+    GAcquirePresentPair->DoPresent();
+
     {
-        VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-        nullptr,
-        1, &ImageAvailableSemaphoreHandle,
-        1, &SwapChainHandle,
-        &AcquiredImageIndex, &Results
-    };
-    VulkanRHI::vkQueuePresentKHR(Device->GetPresentQueue()->GetHandle(), &PresentInfo);
+        FScopedTimer Timer{ __FUNCTION__, "WaitCommandBuffer()" };
+        CommandBufferManager->WaitForCmdBuffer(CommandBufferManager->GetCommandBuffer());
+    }
+
+    // {
+    //     FScopedTimer Timer{ __FUNCTION__, "WaitForIdle()" };
+    //     Device->WaitUntilIdle();
+    // }
+    
+    ++FrameCount;
 }
 
 void FVulkanDynamicRHI::Shutdown()
@@ -299,9 +301,10 @@ void FVulkanDynamicRHI::Shutdown()
     }
     
     Device->PrepareForDestroy();
-    
-    delete GImageAvailableSemaphore;
 
+    delete GAcquirePresentPair;
+    GAcquirePresentPair = nullptr;
+    
     SwapChain->Destroy();
     
     CommandBufferManager->RefreshFenceStatus(nullptr);
