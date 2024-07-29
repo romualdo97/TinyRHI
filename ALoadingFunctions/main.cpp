@@ -82,7 +82,7 @@ static VkQueue SelectedVulkanDeviceQueue;
 
 int main(int argc, char* argv[])
 {
-    std::cout << "Hello World\n";
+    std::cout << "Hello World" << std::endl;
 
     LoadExportedAndGlobalLevelVulkanFunctions();
     CreateVulkanInstance();
@@ -101,7 +101,7 @@ bool LoadExportedAndGlobalLevelVulkanFunctions()
     VulkanLibrary = LoadLibrary(L"vulkan-1.dll");
     if (VulkanLibrary == nullptr)
     {
-        std::cerr << "Could not load Vulkan library!\n";
+        std::cerr << "Could not load Vulkan library!" << std::endl;
         return false;
     }
 
@@ -109,28 +109,28 @@ bool LoadExportedAndGlobalLevelVulkanFunctions()
     vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)GetProcAddress(VulkanLibrary, "vkGetInstanceProcAddr");
     if (!vkGetInstanceProcAddr)
     {
-        std::cerr << "Failed to load vkGetInstanceProcAddr\n";
+        std::cerr << "Failed to load vkGetInstanceProcAddr" << std::endl;
     }
     
     // 2. Load the global functions using the above function, these can be called null-instance or no-instance level functions soometimes
     vkCreateInstance = (PFN_vkCreateInstance)vkGetInstanceProcAddr(nullptr, "vkCreateInstance");
     if (!vkCreateInstance)
     {
-        std::cerr << "Failed to load vkCreateInstance\n";
+        std::cerr << "Failed to load vkCreateInstance" << std::endl;
         return false;
     }
 
     vkEnumerateInstanceExtensionProperties = (PFN_vkEnumerateInstanceExtensionProperties)vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceExtensionProperties");
     if (!vkEnumerateInstanceExtensionProperties)
     {
-        std::cerr << "Failed to load vkEnumerateInstanceExtensionProperties\n";
+        std::cerr << "Failed to load vkEnumerateInstanceExtensionProperties" << std::endl;
         return false;
     }
 
     vkEnumerateInstanceLayerProperties = (PFN_vkEnumerateInstanceLayerProperties)vkGetInstanceProcAddr(nullptr, "vkEnumerateInstanceLayerProperties");
     if (!vkEnumerateInstanceLayerProperties)
     {
-        std::cerr << "Failed to load vkEnumerateInstanceLayerProperties\n";
+        std::cerr << "Failed to load vkEnumerateInstanceLayerProperties" << std::endl;
         return false;
     }
 
@@ -164,7 +164,7 @@ bool CreateVulkanInstance()
 
     if (vkCreateInstance(&InstanceCreateInfo, nullptr, &VulkanInstance) != VK_SUCCESS)
     {
-        std::cerr << "Failed to create vulkan instance\n";
+        std::cerr << "Failed to create vulkan instance" << std::endl;
         return false;
     }
 
@@ -186,49 +186,49 @@ bool LoadInstanceLevelVulkanFunctions()
     vkEnumeratePhysicalDevices = (PFN_vkEnumeratePhysicalDevices) vkGetInstanceProcAddr(VulkanInstance, "vkEnumeratePhysicalDevices");
     if (!vkEnumeratePhysicalDevices)
     {
-        std::cerr << "Failed to load vkEnumeratePhysicalDevices\n";
+        std::cerr << "Failed to load vkEnumeratePhysicalDevices" << std::endl;
         return false;
     }
 
     vkGetPhysicalDeviceProperties = (PFN_vkGetPhysicalDeviceProperties) vkGetInstanceProcAddr(VulkanInstance, "vkGetPhysicalDeviceProperties");
     if (!vkGetPhysicalDeviceProperties)
     {
-        std::cerr << "Failed to load vkGetPhysicalDeviceProperties\n";
+        std::cerr << "Failed to load vkGetPhysicalDeviceProperties" << std::endl;
         return false;
     }
 
     vkGetPhysicalDeviceFeatures = (PFN_vkGetPhysicalDeviceFeatures) vkGetInstanceProcAddr(VulkanInstance, "vkGetPhysicalDeviceFeatures");
     if (!vkGetPhysicalDeviceFeatures)
     {
-        std::cerr << "Failed to load vkGetPhysicalDeviceFeatures\n";
+        std::cerr << "Failed to load vkGetPhysicalDeviceFeatures" << std::endl;
         return false;
     }
 
     vkGetPhysicalDeviceQueueFamilyProperties = (PFN_vkGetPhysicalDeviceQueueFamilyProperties) vkGetInstanceProcAddr(VulkanInstance, "vkGetPhysicalDeviceQueueFamilyProperties");
     if (!vkGetPhysicalDeviceQueueFamilyProperties)
     {
-        std::cerr << "Failed to load vkGetPhysicalDeviceQueueFamilyProperties\n";
+        std::cerr << "Failed to load vkGetPhysicalDeviceQueueFamilyProperties" << std::endl;
         return false;
     }
 
     vkCreateDevice = (PFN_vkCreateDevice) vkGetInstanceProcAddr(VulkanInstance, "vkCreateDevice");
     if (!vkCreateDevice)
     {
-        std::cerr << "Failed to load vkCreateDevice\n";
+        std::cerr << "Failed to load vkCreateDevice" << std::endl;
         return false;
     }
 
     vkGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr) vkGetInstanceProcAddr(VulkanInstance, "vkGetDeviceProcAddr");
     if (!vkGetDeviceProcAddr)
     {
-        std::cerr << "Failed to load vkGetDeviceProcAddr\n";
+        std::cerr << "Failed to load vkGetDeviceProcAddr" << std::endl;
         return false;
     }
 
     vkDestroyInstance = (PFN_vkDestroyInstance) vkGetInstanceProcAddr(VulkanInstance, "vkDestroyInstance");
     if (!vkDestroyInstance)
     {
-        std::cerr << "Failed to load vkDestroyInstance\n";
+        std::cerr << "Failed to load vkDestroyInstance" << std::endl;
         return false;
     }
 
@@ -287,16 +287,16 @@ bool SelectVulkanPhysicalDevice()
     if ((vkEnumeratePhysicalDevices(VulkanInstance, &NumDevices, nullptr) != VK_SUCCESS) ||
         (NumDevices == 0))
     {
-        std::cerr << "Failed to query physical devices count\n";
+        std::cerr << "Failed to query physical devices count" << std::endl;
         return false;
     }
 
-    std::cout << "Found " << NumDevices << " Physical devices\n";
+    std::cout << "Found " << NumDevices << " Physical devices" << std::endl;
 
     std::vector<VkPhysicalDevice> PhysicalDevices{ NumDevices };
     if (vkEnumeratePhysicalDevices(VulkanInstance, &NumDevices, PhysicalDevices.data()) != VK_SUCCESS)
     {
-        std::cerr << "Failed to query physical devices\n";
+        std::cerr << "Failed to query physical devices" << std::endl;
         return false;
     }
 
@@ -328,7 +328,7 @@ bool SelectVulkanPhysicalDevice()
         vkGetPhysicalDeviceQueueFamilyProperties(PhysicalDevice, &QueueFamilyPropertyCount, nullptr);
         if (QueueFamilyPropertyCount == 0)
         {
-            std::cerr << "Failed to enumerate Queue Family Properties\n";
+            std::cerr << "Failed to enumerate Queue Family Properties" << std::endl;
             return false;
         }
 
@@ -341,10 +341,10 @@ bool SelectVulkanPhysicalDevice()
         for (const VkQueueFamilyProperties& QueueFamilyProperty : QueueFamiliesProperties)
         {
             ++CurrentQueueFamilyIndex;
-            std::cout << "\tQueue Family Properties\n";
+            std::cout << "\tQueue Family Properties" << std::endl;
             std::cout << "\t\tQueueCount: " << QueueFamilyProperty.queueCount << std::endl;
             std::cout << "\t\tQueueFlags: " << QueueFlagsToString(QueueFamilyProperty.queueFlags) << std::endl;
-            std::cout << "\t\tMinImageTransferGranularity: " << "(" << QueueFamilyProperty.minImageTransferGranularity.width << ", " << QueueFamilyProperty.minImageTransferGranularity.height << ", " << QueueFamilyProperty.minImageTransferGranularity.depth << ")\n";
+            std::cout << "\t\tMinImageTransferGranularity: " << "(" << QueueFamilyProperty.minImageTransferGranularity.width << ", " << QueueFamilyProperty.minImageTransferGranularity.height << ", " << QueueFamilyProperty.minImageTransferGranularity.depth << ")" << std::endl;
 
             if (QueueFamilyProperty.queueCount > 0 && QueueFamilyProperty.queueFlags & VK_QUEUE_GRAPHICS_BIT)
             {
@@ -362,7 +362,7 @@ bool SelectVulkanPhysicalDevice()
         }
         else
         {
-            std::cerr << "Did not find a Queue Family that supports graphics operations\n";
+            std::cerr << "Did not find a Queue Family that supports graphics operations" << std::endl;
             return false;
         }
     }
@@ -374,7 +374,7 @@ bool CreateVulkanLogicalDevice()
 {
     if (SelectedVulkanPhysicalDevice == VK_NULL_HANDLE || SelectedVulkanQueueFamilyIndex < 0)
     {
-        std::cerr << "Cannot crete a logical device because a physical device or queue family were not selected\n";
+        std::cerr << "Cannot crete a logical device because a physical device or queue family were not selected" << std::endl;
         return false;
     }
 
@@ -413,7 +413,7 @@ bool CreateVulkanLogicalDevice()
 
     if (vkCreateDevice(SelectedVulkanPhysicalDevice, &DeviceCrateInfo, nullptr, &SelectedVulkanLogicalDevice) != VK_SUCCESS)
     {
-        std::cerr << "Failed to create logical device\n";
+        std::cerr << "Failed to create logical device" << std::endl;
         return false;
     }
 
@@ -451,7 +451,7 @@ bool SelectVulkanLogicalDeviceQueue()
     vkGetDeviceQueue(SelectedVulkanLogicalDevice, SelectedVulkanQueueFamilyIndex, 0, &SelectedVulkanDeviceQueue);
     if (SelectedVulkanDeviceQueue == VK_NULL_HANDLE)
     {
-        std::cerr << "Failed to get Queue from Logical Device\n";
+        std::cerr << "Failed to get Queue from Logical Device" << std::endl;
         return false;
     }
 

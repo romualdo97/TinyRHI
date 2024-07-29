@@ -1,5 +1,5 @@
 #include "VulkanGenericPlatform.h"
-#include <iostream>
+#include "Utils/Logs.h"
 
 bool FVulkanGenericPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
 {
@@ -8,7 +8,7 @@ bool FVulkanGenericPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
         bool bFoundAllEntryPoints = true;
 
 #define GET_INSTANCE_VK_ENTRYPOINTS(Type, Func) VulkanDynamicAPI::Func = (Type)VulkanDynamicAPI::vkGetInstanceProcAddr(InInstance, #Func);
-#define CHECK_VK_ENTRYPOINTS(Type,Func) if (VulkanDynamicAPI::Func == nullptr) { bFoundAllEntryPoints = false; std::cerr << "Failed to find entry point for " << #Func << std::endl; }
+#define CHECK_VK_ENTRYPOINTS(Type,Func) if (VulkanDynamicAPI::Func == nullptr) { bFoundAllEntryPoints = false; RHI_LOG_ERROR("Failed to find entry point for %s", #Func); }
 
         // Initialize basic common instance entrypoints and verify they are all present
         ENUM_VK_ENTRYPOINTS_INSTANCE(GET_INSTANCE_VK_ENTRYPOINTS)
@@ -17,7 +17,7 @@ bool FVulkanGenericPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
         // Initialize optional instance entrypoints
         // ENUM_VK_ENTRYPOINTS_OPTIONAL_INSTANCE(GETINSTANCE_VK_ENTRYPOINTS);
 
-#undef GETINSTANCE_VK_ENTRYPOINTS
+#undef GET_INSTANCE_VK_ENTRYPOINTS
 #undef CHECK_VK_ENTRYPOINTS
 
         return bFoundAllEntryPoints;

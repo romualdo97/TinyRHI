@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cassert>
 
+#include "Utils/Logs.h"
+
 FVulkanSwapChain::FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevice, void* WindowHandle,
                                    uint32_t Width, uint32_t Height, std::vector<VkImage>& OutImages)
     : SwapChain(VK_NULL_HANDLE)
@@ -104,7 +106,7 @@ FVulkanSwapChain::FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevic
     const VkResult Result = VulkanRHI::vkCreateSwapchainKHR(Device.GetInstanceHandle(), &SwapChainCreateInfo, nullptr, &SwapChain);
     if (Result != VK_SUCCESS)
     {
-        std::cerr << "Failed to create SwapChain\n";
+        RHI_LOG_ERROR("Failed to create SwapChain\n");
         return;
     }
 
@@ -146,7 +148,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
         VulkanRHI::vkGetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, FamilyIndex, Surface, &bSupportsPresent);
         if (bSupportsPresent)
         {
-            std::cout << "Queue Family " << FamilyIndex << " Supports Present\n";
+            RHI_LOG("Queue Family %d Supports Present\n", FamilyIndex);
         }
         return bSupportsPresent == VK_TRUE;
     };
@@ -154,7 +156,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
     const bool bGfx = SupportsPresent(Gpu, GfxQueue);
     if (!bGfx)
     {
-        std::cerr << "Cannot find a compatible Vulkan device that supports surface presentation.\n";
+        RHI_LOG_ERROR("Cannot find a compatible Vulkan device that supports surface presentation.\n");
         assert(false);
         return;
     }

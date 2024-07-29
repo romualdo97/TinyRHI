@@ -1,5 +1,6 @@
 ﻿#include "VulkanCommandBuffer.h"
 #include "VulkanDevice.h"
+#include "Utils/Logs.h"
 #include <cassert>
 #include <iostream>
 
@@ -85,7 +86,7 @@ void FVulkanCmdBuffer::Begin()
         {
             if (State != EState::ReadyForBegin)
             {
-                std::cerr << "Can't Begin as we're NOT ready! CmdBuffer 0x" << std::hex << CommandBufferHandle << std::dec << " State=" << static_cast<uint32_t>(State) << std::endl;
+                RHI_LOG_ERROR("Can't Begin as we're NOT ready! CmdBuffer 0x%x State=%d", CommandBufferHandle, static_cast<uint32_t>(State));
             }
             assert(State == EState::ReadyForBegin);
         }

@@ -1,10 +1,10 @@
 #include "vulkan/vk_enum_string_helper.h"
 #include "VulkanDevice.h"
 #include "VulkanCommandsDirect.h"
-#include <cassert>
-#include "iostream"
 #include "VulkanExtensions.h"
 #include "VulkanQueue.h"
+#include "Utils/Logs.h"
+#include <cassert>
 
 static std::string QueueFamilyFlagsToString(const VkQueueFlags& QueueFlags)
 {
@@ -118,9 +118,11 @@ namespace VulkanRHI
     
     void FDeferredDeletionQueue2::EnqueueGenericResource(EType Type, uint64_t Handle)
     {
-        FEntry Entry{};
-        Entry.StructureType = Type;
-        Entry.Handle = Handle;
+        const FEntry Entry
+        {
+            Type,
+            Handle
+        };
 
         // TODO: Multi-thread
         // { FScopeLock ScopeLock(&CS); }
@@ -153,14 +155,22 @@ FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
     VendorId = RHIConvertToGpuVendorId(GpuProps.vendorID);
 
     // Unreal uses VK_VERSION_PATCH instead of VK_API_VERSION_PATCH
-    std::cout << "Creating logical device for " << GpuProps.deviceName << std::endl;
-    std::cout << "- API=" << VK_VERSION_MAJOR(GpuProps.apiVersion) << "." << VK_VERSION_MINOR(GpuProps.apiVersion) << "." << VK_API_VERSION_PATCH(GpuProps.apiVersion) << " 0x" << std::hex << GpuProps.apiVersion << std::dec << std::endl;
-    std::cout << "- DriverVersion=" << VK_VERSION_MAJOR(GpuProps.driverVersion) << "." << VK_VERSION_MINOR(GpuProps.driverVersion) << "." << VK_API_VERSION_PATCH(GpuProps.driverVersion) << " 0x" << std::hex << GpuProps.driverVersion << std::dec << std::endl;
-    std::cout << "- VendorId=" << ToString(VendorId) << " 0x" << std::hex << GpuProps.vendorID << std::dec << std::endl;
-    std::cout << "- DeviceID=0x" << std::hex << GpuProps.deviceID << std::endl;
-    std::cout << "- Type=" << string_VkPhysicalDeviceType(GpuProps.deviceType) << std::endl;
-    std::cout << "- MaxDescriptorSetsBound=" << GpuProps.limits.maxBoundDescriptorSets << std::endl;
-    std::cout << "- Timestamps=" << GpuProps.limits.timestampComputeAndGraphics << std::endl;
+    RHI_LOG("Creating logical device for %s\n"
+        "- API= %d.%d.%d (0x%x)\n"
+        "- DriverVersion= %d.%d.%d (0x%x)\n"
+        "- VendorId= %s (0x%x)\n"
+        "- DeviceID= 0x%x\n"
+        "- Type= %s\n"
+        "- GpuProps.limits.maxBoundDescriptorSets= %d\n"
+        "- GpuProps.limits.timestampComputeAndGraphics= %d\n",
+        GpuProps.deviceName,
+        VK_VERSION_MAJOR(GpuProps.apiVersion), VK_VERSION_MINOR(GpuProps.apiVersion), VK_API_VERSION_PATCH(GpuProps.apiVersion), GpuProps.apiVersion,
+        VK_VERSION_MAJOR(GpuProps.driverVersion), VK_VERSION_MINOR(GpuProps.driverVersion), VK_API_VERSION_PATCH(GpuProps.driverVersion), GpuProps.driverVersion,
+        ToString(VendorId), GpuProps.vendorID,
+        GpuProps.deviceID,
+        string_VkPhysicalDeviceType(GpuProps.deviceType),
+        GpuProps.limits.maxBoundDescriptorSets,
+        GpuProps.limits.timestampComputeAndGraphics);
     
     // ensureMsgf(VendorId != EGpuVendorId::Unknown, TEXT("Unknown vendor ID 0x%x"), GpuProps.vendorID);
 }
@@ -181,17 +191,20 @@ void FVulkanDevice::InitGPU()
     VulkanRHI::vkGetPhysicalDeviceQueueFamilyProperties(Gpu, &QueueFamilyCount, nullptr);
     assert(QueueFamilyCount >= 1);
 
-    QueueFamilyProps = std::vector<VkQueueFamilyProperties>{QueueFamilyCount};
+    QueueFamilyProps = std::vector<VkQueueFamilyProperties>{ QueueFamilyCount };
     VulkanRHI::vkGetPhysicalDeviceQueueFamilyProperties(Gpu, &QueueFamilyCount, QueueFamilyProps.data());
 
     // Print all queue families available
     uint32_t Index = 0;
     for (const VkQueueFamilyProperties& QueueFamilyProperty : QueueFamilyProps)
     {
-        std::cout << "-- Queue Family " << std::dec << Index << std::endl;
-        std::cout << "---- QueueFlags=" << QueueFamilyFlagsToString(QueueFamilyProperty.queueFlags) << std::endl;
-        std::cout << "---- QueueCount=" << QueueFamilyProperty.queueCount << std::endl;
-        ++Index; // NOLINT(clang-diagnostic-unused-value)
+        RHI_LOG("-- Queue Family %d\n"
+            "---- QueueFlags= %s\n"
+            "---- QueueCount= %d\n",
+            Index,
+            QueueFamilyFlagsToString(QueueFamilyProperty.queueFlags).c_str(),
+            QueueFamilyProperty.queueCount);
+        ++Index;
     }
     
     // Query base features
@@ -223,7 +236,7 @@ void FVulkanDevice::CreateDevice()
     std::vector<VkDeviceQueueCreateInfo> QueueFamilyInfos;
     int32_t GfxQueueFamilyIndex = -1;
     int32_t FamilyIndex = -1;
-    std::cout << "-- Found " << QueueFamilyProps.size() << " Queue Families\n";
+    RHI_LOG("-- Found %llu Queue Families\n", QueueFamilyProps.size());
     for (const VkQueueFamilyProperties& CurrentProps : QueueFamilyProps)
     {
         ++FamilyIndex;
@@ -244,7 +257,7 @@ void FVulkanDevice::CreateDevice()
 
         if (!bIsValidQueue)
         {
-            std::cout << "---- Skipping Queue Family at Index " << FamilyIndex << " during logic device creation\n";
+            RHI_LOG("---- Skipping Queue Family at Index %d during logic device creation\n", FamilyIndex);
             continue;
         }
 
@@ -264,18 +277,18 @@ void FVulkanDevice::CreateDevice()
     const VkResult Result = VulkanRHI::vkCreateDevice(Gpu, &DeviceCreateInfo, nullptr, &Device);
     if (Result == VK_ERROR_INITIALIZATION_FAILED)
     {
-        std::cerr << "Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n";
+        RHI_LOG_ERROR("Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n");
         return;
     }
 
     if  (Result != VK_SUCCESS)
     {
-        std::cerr << "Failed to create logical device\n";
+        RHI_LOG_ERROR("Failed to create logical device\n");
         return;
     }
 
     // Create Graphics Queue, here we submit command buffers for execution
-    std::cout << "-- Created Queue for Graphics, using Queue Family " << GfxQueueFamilyIndex << std::endl;
+    RHI_LOG("-- Created Queue for Graphics, using Queue Family Index %d", GfxQueueFamilyIndex);
     GfxQueue = new FVulkanQueue{this, static_cast<uint32_t>(GfxQueueFamilyIndex)}; // This cast is safe as we are operating with small numbers
 }
 
@@ -301,6 +314,6 @@ void FVulkanDevice::WaitUntilIdle()
 {
     if (VulkanRHI::vkDeviceWaitIdle(Device) != VK_SUCCESS)
     {
-        std::cerr << "Failed to wait device to be idle\n";
+        RHI_LOG_ERROR("Failed to wait device to be idle\n");
     }
 }

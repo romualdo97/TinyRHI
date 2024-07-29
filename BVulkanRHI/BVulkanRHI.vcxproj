@@ -173,6 +173,7 @@
     <ClInclude Include="GenericPlatform\GenericWindow.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\AcquirePresentPair.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\HostTimer.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\Logs.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandBuffer.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandsDirect.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanExtensions.h" />

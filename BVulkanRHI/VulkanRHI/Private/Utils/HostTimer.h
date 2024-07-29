@@ -1,22 +1,16 @@
 ﻿#pragma once
 
-#include <iostream>
+#include "Logs.h"
 #include <chrono>
 
 class FScopedTimer // NOLINT(cppcoreguidelines-special-member-functions)
 {
 public:
-    FScopedTimer(const char* InFunctionName, const char* InExtraTag = nullptr)
+    FScopedTimer(const char* InFunctionName, const char* InDebugName = nullptr)
         : FunctionName(InFunctionName)
-        , ExtraTag(InExtraTag)
+        , DebugName(InDebugName)
     {
-        // std::cout << "[" << FunctionName;
-        // if (ExtraTag != nullptr)
-        // {
-        //     std::cout << "@" << ExtraTag;
-        // }
-        // std::cout << "] Started >>>>>>\n";
-            
+        RHI_LOG("[%s] %s started\n", __FUNCTION__, DebugName);
         StartTime = std::chrono::high_resolution_clock::now();
     }
 
@@ -24,20 +18,13 @@ public:
     {
         const std::chrono::time_point<std::chrono::high_resolution_clock> EndTime = std::chrono::high_resolution_clock::now();
         const std::chrono::microseconds Duration = std::chrono::duration_cast<std::chrono::microseconds>(EndTime - StartTime);
-
-        std::cout << "[" << FunctionName;
-        if (ExtraTag != nullptr)
-        {
-            std::cout << "@" << ExtraTag;
-        }
-        std::cout << "] Ended after " << Duration.count() << " microseconds <<<<<<\n";
-
+        RHI_LOG("[%s] %s ended after %llu microseconds\n", __FUNCTION__, DebugName, Duration.count());
         FunctionName = nullptr;
-        ExtraTag = nullptr;
+        DebugName = nullptr;
     }
 private:
         
     const char* FunctionName;
-    const char* ExtraTag;
+    const char* DebugName;
     std::chrono::time_point<std::chrono::high_resolution_clock> StartTime;
 };

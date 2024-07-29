@@ -4,6 +4,7 @@
 
 #include "VulkanCommandsDirect.h"
 #include "VulkanDevice.h"
+#include "Utils/Logs.h"
 
 static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutExtensions)
 {
@@ -28,7 +29,7 @@ static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutE
 
         if (!bIsSupported)
         {
-            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported\n";
+            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
             InOutExtensions.erase(InOutExtensions.begin() + Index);
             --Index;
         }        
@@ -58,7 +59,7 @@ static void RemoveUnsupportedDeviceExtensions(const FVulkanDevice* Device, std::
 
         if (!bIsSupported)
         {
-            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported\n";
+            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index]);
             InOutExtensions.erase(InOutExtensions.begin() + Index);
             --Index;
         }        
