@@ -104,7 +104,7 @@ FVulkanSwapChain::FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevic
     const VkResult Result = VulkanRHI::vkCreateSwapchainKHR(Device.GetInstanceHandle(), &SwapChainCreateInfo, nullptr, &SwapChain);
     if (Result != VK_SUCCESS)
     {
-        std::cerr << "Failed to create SwapChain" << std::endl;
+        std::cerr << "Failed to create SwapChain\n";
         return;
     }
 
@@ -146,7 +146,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
         VulkanRHI::vkGetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, FamilyIndex, Surface, &bSupportsPresent);
         if (bSupportsPresent)
         {
-            std::cout << "Queue Family " << FamilyIndex << " Supports Present" << std::endl;
+            std::cout << "Queue Family " << FamilyIndex << " Supports Present\n";
         }
         return bSupportsPresent == VK_TRUE;
     };
@@ -154,7 +154,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
     const bool bGfx = SupportsPresent(Gpu, GfxQueue);
     if (!bGfx)
     {
-        std::cerr << "Cannot find a compatible Vulkan device that supports surface presentation." << std::endl;
+        std::cerr << "Cannot find a compatible Vulkan device that supports surface presentation.\n";
         assert(false);
         return;
     }

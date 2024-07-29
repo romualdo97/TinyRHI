@@ -25,7 +25,7 @@ static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
     const VkResult Result = VulkanRHI::vkEnumeratePhysicalDevices(InInstance, &PhysicalDeviceCount, nullptr);
     if ((Result != VK_SUCCESS) || (PhysicalDeviceCount == 0))
     {
-        std::cerr << "SelectPhysicalDevice could not find a compatible Vulkan device or driver, Make sure your video card supports Vulkan and try updating your video driver to a more recent version" << std::endl;
+        std::cerr << "SelectPhysicalDevice could not find a compatible Vulkan device or driver, Make sure your video card supports Vulkan and try updating your video driver to a more recent version\n";
         return VK_NULL_HANDLE;
     }
 
@@ -144,25 +144,25 @@ void FVulkanDynamicRHI::CreateInstance()
 
     if (Result == VK_ERROR_INCOMPATIBLE_DRIVER)
     {
-        std::cerr << "VK_ERROR_INCOMPATIBLE_DRIVER" << std::endl;
+        std::cerr << "VK_ERROR_INCOMPATIBLE_DRIVER\n";
         return;
     }
 
     if (Result == VK_ERROR_EXTENSION_NOT_PRESENT)
     {
-        std::cerr << "VK_ERROR_EXTENSION_NOT_PRESENT" << std::endl;
+        std::cerr << "VK_ERROR_EXTENSION_NOT_PRESENT\n";
         return;
     }
 
     if (Result != VK_SUCCESS)
     {
-        std::cerr << "Failed to create vulkan instance" << std::endl;
+        std::cerr << "Failed to create vulkan instance\n";
         return;
     }
 
     if (!FVulkanPlatform::LoadVulkanInstanceFunctions(Instance))
     {
-        std::cerr << "Failed to find all required Vulkan entry points! Try updating your driver." << std::endl;
+        std::cerr << "Failed to find all required Vulkan entry points! Try updating your driver.\n";
     }
 }
 
@@ -171,7 +171,7 @@ void FVulkanDynamicRHI::SelectDevice()
     const VkPhysicalDevice PhysicalDevice = SelectPhysicalDevice(Instance);
     if (PhysicalDevice == VK_NULL_HANDLE)
     {
-        std::cerr  << "Failed to select a physical device" << std::endl;
+        std::cerr  << "Failed to select a physical device\n";
         return;
     }
 

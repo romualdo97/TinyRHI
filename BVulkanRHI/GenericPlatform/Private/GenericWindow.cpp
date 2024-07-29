@@ -22,7 +22,7 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
     switch (msg)
     {
     case WM_DESTROY:
-        std::cout << "Request exit" << std::endl;
+        std::cout << "Request exit\n";
         FGenericApp::RequestExit();
         // PostQuitMessage(0);
         return 0;
@@ -39,7 +39,7 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
         }
 
     case WM_LBUTTONDOWN:
-        std::cout << "Left click" << std::endl;
+        std::cout << "Left click\n";
         return 0;
     }
 
@@ -64,7 +64,7 @@ static bool WindowsApplication_RegisterWindowsClass()
 
     if (!::RegisterClass(&wc))
     {
-        std::cerr << "Window Registration Failed!" << std::endl;
+        std::cerr << "Window Registration Failed!\n";
         return false;
     }
 
@@ -163,7 +163,7 @@ void FGenericWindow::Initialize()
 
     if (HWnd == nullptr)
     {
-        std::cerr << "Error creating window" << std::endl;
+        std::cerr << "Error creating window\n";
         return;
     }
 }

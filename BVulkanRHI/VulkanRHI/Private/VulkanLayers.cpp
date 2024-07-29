@@ -64,7 +64,7 @@ std::vector<const char*> FVulkanDynamicRHI::SetupInstanceLayers()
         }
         else
         {
-            std::cerr << "Layer " << LayerName << " Is not available for activation" << std::endl;
+            std::cerr << "Layer " << LayerName << " Is not available for activation\n";
         }
     }
 

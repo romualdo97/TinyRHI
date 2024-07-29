@@ -28,7 +28,7 @@ static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutE
 
         if (!bIsSupported)
         {
-            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported" << std::endl;
+            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported\n";
             InOutExtensions.erase(InOutExtensions.begin() + Index);
             --Index;
         }        
@@ -58,7 +58,7 @@ static void RemoveUnsupportedDeviceExtensions(const FVulkanDevice* Device, std::
 
         if (!bIsSupported)
         {
-            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported" << std::endl;
+            std::cerr << "Failed to activate extension " << InOutExtensions[Index] << " because is not supported\n";
             InOutExtensions.erase(InOutExtensions.begin() + Index);
             --Index;
         }        

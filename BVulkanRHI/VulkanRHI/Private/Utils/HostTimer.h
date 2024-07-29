@@ -15,7 +15,7 @@ public:
         // {
         //     std::cout << "@" << ExtraTag;
         // }
-        // std::cout << "] Started >>>>>>" << std::endl;
+        // std::cout << "] Started >>>>>>\n";
             
         StartTime = std::chrono::high_resolution_clock::now();
     }
@@ -30,7 +30,7 @@ public:
         {
             std::cout << "@" << ExtraTag;
         }
-        std::cout << "] Ended after " << Duration.count() << " microseconds <<<<<<" << std::endl;
+        std::cout << "] Ended after " << Duration.count() << " microseconds <<<<<<\n";
 
         FunctionName = nullptr;
         ExtraTag = nullptr;

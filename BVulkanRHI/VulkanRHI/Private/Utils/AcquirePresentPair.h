@@ -42,7 +42,7 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
         
         if (InNanoSecondsTimeout != UINT64_MAX && Result == VK_TIMEOUT)
         {
-            std::cerr << "Has failed waiting " << InNanoSecondsTimeout << " nano second" << std::endl;
+            std::cerr << "Has failed waiting " << InNanoSecondsTimeout << " nano second\n";
         }
     }
 

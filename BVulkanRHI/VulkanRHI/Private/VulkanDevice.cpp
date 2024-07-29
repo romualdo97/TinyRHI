@@ -223,7 +223,7 @@ void FVulkanDevice::CreateDevice()
     std::vector<VkDeviceQueueCreateInfo> QueueFamilyInfos;
     int32_t GfxQueueFamilyIndex = -1;
     int32_t FamilyIndex = -1;
-    std::cout << "-- Found " << QueueFamilyProps.size() << " Queue Families" << std::endl;
+    std::cout << "-- Found " << QueueFamilyProps.size() << " Queue Families\n";
     for (const VkQueueFamilyProperties& CurrentProps : QueueFamilyProps)
     {
         ++FamilyIndex;
@@ -244,7 +244,7 @@ void FVulkanDevice::CreateDevice()
 
         if (!bIsValidQueue)
         {
-            std::cout << "---- Skipping Queue Family at Index " << FamilyIndex << " during logic device creation" << std::endl;
+            std::cout << "---- Skipping Queue Family at Index " << FamilyIndex << " during logic device creation\n";
             continue;
         }
 
@@ -264,13 +264,13 @@ void FVulkanDevice::CreateDevice()
     const VkResult Result = VulkanRHI::vkCreateDevice(Gpu, &DeviceCreateInfo, nullptr, &Device);
     if (Result == VK_ERROR_INITIALIZATION_FAILED)
     {
-        std::cerr << "Cannot create a Vulkan device. Try updating your video driver to a more recent version." << std::endl;
+        std::cerr << "Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n";
         return;
     }
 
     if  (Result != VK_SUCCESS)
     {
-        std::cerr << "Failed to create logical device" << std::endl;
+        std::cerr << "Failed to create logical device\n";
         return;
     }
 
@@ -301,6 +301,6 @@ void FVulkanDevice::WaitUntilIdle()
 {
     if (VulkanRHI::vkDeviceWaitIdle(Device) != VK_SUCCESS)
     {
-        std::cerr << "Failed to wait device to be idle" << std::endl;
+        std::cerr << "Failed to wait device to be idle\n";
     }
 }

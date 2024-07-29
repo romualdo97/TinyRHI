@@ -24,7 +24,7 @@ bool FVulkanWindowsPlatform::LoadVulkanLibrary()
     GVulkanDLLModule = LoadLibraryW(TEXT("vulkan-1.dll"));
     if (!GVulkanDLLModule)
     {
-        std::cerr << "Failed to load vulkan dll" << std::endl;
+        std::cerr << "Failed to load vulkan dll\n";
         return false;
     }
     
@@ -37,7 +37,7 @@ bool FVulkanWindowsPlatform::LoadVulkanLibrary()
     ENUM_VK_ENTRYPOINTS_BASE(CHECK_VK_ENTRYPOINTS)
     if (!bFoundAllEntryPoints)
     {
-        std::cerr << "Not all base entry points were loaded" << std::endl;
+        std::cerr << "Not all base entry points were loaded\n";
         FreeVulkanLibrary();
         return false;
     }
@@ -73,7 +73,7 @@ bool FVulkanWindowsPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
 
     if (!bFoundAllEntryPoints)
     {
-        std::cerr << "Not all instance entry points were loaded" << std::endl;
+        std::cerr << "Not all instance entry points were loaded\n";
         FreeVulkanLibrary();
         return false;
     }
@@ -104,7 +104,7 @@ void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instan
 {
     if (!WindowHandle)
     {
-        std::cerr << "Invalid HWND handle" << std::endl;
+        std::cerr << "Invalid HWND handle\n";
     }
 
     const VkWin32SurfaceCreateInfoKHR SurfaceCreateInfo
@@ -118,9 +118,9 @@ void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instan
 
     if (VulkanDynamicAPI::vkCreateWin32SurfaceKHR(Instance, &SurfaceCreateInfo, nullptr, OutSurface) == VK_SUCCESS)
     {
-        std::cout << "Created Win32 Surface" << std::endl;
+        std::cout << "Created Win32 Surface\n";
         return;
     }
 
-    std::cerr << "Failed to create Win32 Surface" << std::endl;
+    std::cerr << "Failed to create Win32 Surface\n";
 }
