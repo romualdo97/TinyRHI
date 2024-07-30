@@ -25,7 +25,7 @@ static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
     const VkResult Result = VulkanRHI::vkEnumeratePhysicalDevices(InInstance, &PhysicalDeviceCount, nullptr);
     if ((Result != VK_SUCCESS) || (PhysicalDeviceCount == 0))
     {
-        RHI_LOG_ERROR("SelectPhysicalDevice could not find a compatible Vulkan device or driver, Make sure your video card supports Vulkan and try updating your video driver to a more recent version\n");
+        RHI_LOG_ERROR("SelectPhysicalDevice could not find a compatible Vulkan device or driver, Make sure your video card supports Vulkan and try updating your video driver to a more recent version\n")
         return VK_NULL_HANDLE;
     }
 
@@ -54,7 +54,7 @@ static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
                 "- ApiVersion= %d.%d.%d",
                 PhysicalDeviceProperties2.properties.deviceName,
                 VK_VERSION_MAJOR(DriverVersion), VK_VERSION_MINOR(DriverVersion), VK_VERSION_PATCH(DriverVersion),
-                VK_API_VERSION_MAJOR(ApiVersion), VK_API_VERSION_MINOR(ApiVersion), VK_API_VERSION_PATCH(ApiVersion));
+                VK_API_VERSION_MAJOR(ApiVersion), VK_API_VERSION_MINOR(ApiVersion), VK_API_VERSION_PATCH(ApiVersion))
         }
 
         uint32_t OriginalIndex;
@@ -147,25 +147,25 @@ void FVulkanDynamicRHI::CreateInstance()
 
     if (Result == VK_ERROR_INCOMPATIBLE_DRIVER)
     {
-        RHI_LOG_ERROR("VK_ERROR_INCOMPATIBLE_DRIVER\n");
+        RHI_LOG_ERROR("VK_ERROR_INCOMPATIBLE_DRIVER\n")
         return;
     }
 
     if (Result == VK_ERROR_EXTENSION_NOT_PRESENT)
     {
-        RHI_LOG_ERROR("VK_ERROR_EXTENSION_NOT_PRESENT\n");
+        RHI_LOG_ERROR("VK_ERROR_EXTENSION_NOT_PRESENT\n")
         return;
     }
 
     if (Result != VK_SUCCESS)
     {
-        RHI_LOG_ERROR("Failed to create vulkan instance\n");
+        RHI_LOG_ERROR("Failed to create vulkan instance\n")
         return;
     }
 
     if (!FVulkanPlatform::LoadVulkanInstanceFunctions(Instance))
     {
-        RHI_LOG_ERROR("Failed to find all required Vulkan entry points! Try updating your driver.\n");
+        RHI_LOG_ERROR("Failed to find all required Vulkan entry points! Try updating your driver.\n")
     }
 }
 
@@ -174,7 +174,7 @@ void FVulkanDynamicRHI::SelectDevice()
     const VkPhysicalDevice PhysicalDevice = SelectPhysicalDevice(Instance);
     if (PhysicalDevice == VK_NULL_HANDLE)
     {
-        RHI_LOG_ERROR("Failed to select a physical device\n");
+        RHI_LOG_ERROR("Failed to select a physical device\n")
         return;
     }
 
@@ -276,7 +276,7 @@ void FVulkanDynamicRHI::DoExperimentsTick()
     // (See the google doc for a very detailed study)
 
     static uint64_t FrameCount = 1;
-    RHI_LOG("FrameCount: %llu", FrameCount);
+    RHI_LOG("FrameCount: %llu\n", FrameCount)
     FScopedTimer FrameTimer{ __FUNCTION__ };
 
     GAcquirePresentPair->DoAcquire();

@@ -10,7 +10,7 @@ bool FVulkanWindowsPlatform::bAttemptedLoad = false;
 #define DEFINE_VK_ENTRYPOINTS(Type,Func) Type VulkanDynamicAPI::Func = NULL;
 ENUM_VK_ENTRYPOINTS_ALL(DEFINE_VK_ENTRYPOINTS)
 
-#define CHECK_VK_ENTRYPOINTS(Type, Func) if (VulkanDynamicAPI::Func == nullptr) { bFoundAllEntryPoints = false; RHI_LOG_ERROR("Failed to find entry point for %s", #Func); }
+#define CHECK_VK_ENTRYPOINTS(Type, Func) if (VulkanDynamicAPI::Func == nullptr) { bFoundAllEntryPoints = false; RHI_LOG_ERROR("Failed to find entry point for %s", #Func) }
 
 bool FVulkanWindowsPlatform::LoadVulkanLibrary()
 {
@@ -24,7 +24,7 @@ bool FVulkanWindowsPlatform::LoadVulkanLibrary()
     GVulkanDLLModule = LoadLibraryW(TEXT("vulkan-1.dll"));
     if (!GVulkanDLLModule)
     {
-        RHI_LOG_ERROR("Failed to load vulkan dll\n");
+        RHI_LOG_ERROR("Failed to load vulkan dll\n")
         return false;
     }
     
@@ -37,7 +37,7 @@ bool FVulkanWindowsPlatform::LoadVulkanLibrary()
     ENUM_VK_ENTRYPOINTS_BASE(CHECK_VK_ENTRYPOINTS)
     if (!bFoundAllEntryPoints)
     {
-        RHI_LOG_ERROR("Not all base entry points were loaded\n");
+        RHI_LOG_ERROR("Not all base entry points were loaded\n")
         FreeVulkanLibrary();
         return false;
     }
@@ -73,7 +73,7 @@ bool FVulkanWindowsPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
 
     if (!bFoundAllEntryPoints)
     {
-        RHI_LOG_ERROR("Not all instance entry points were loaded\n");
+        RHI_LOG_ERROR("Not all instance entry points were loaded\n")
         FreeVulkanLibrary();
         return false;
     }
@@ -104,7 +104,7 @@ void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instan
 {
     if (!WindowHandle)
     {
-        RHI_LOG("Invalid HWND handle\n");
+        RHI_LOG("Invalid HWND handle\n")
     }
 
     const VkWin32SurfaceCreateInfoKHR SurfaceCreateInfo
@@ -118,9 +118,9 @@ void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instan
 
     if (VulkanDynamicAPI::vkCreateWin32SurfaceKHR(Instance, &SurfaceCreateInfo, nullptr, OutSurface) == VK_SUCCESS)
     {
-        RHI_LOG("Created Win32 Surface\n");
+        RHI_LOG("Created Win32 Surface\n")
         return;
     }
 
-    RHI_LOG_ERROR("Failed to create Win32 Surface\n");
+    RHI_LOG_ERROR("Failed to create Win32 Surface\n")
 }

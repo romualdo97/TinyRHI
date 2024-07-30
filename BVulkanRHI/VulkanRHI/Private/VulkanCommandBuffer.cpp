@@ -86,7 +86,7 @@ void FVulkanCmdBuffer::Begin()
         {
             if (State != EState::ReadyForBegin)
             {
-                RHI_LOG_ERROR("Can't Begin as we're NOT ready! CmdBuffer 0x%p State=%d", (void*)CommandBufferHandle, static_cast<uint32_t>(State));
+                RHI_LOG_ERROR("Can't Begin as we're NOT ready! CmdBuffer 0x%p State=%d", (void*)CommandBufferHandle, static_cast<uint32_t>(State))
             }
             assert(State == EState::ReadyForBegin);
         }

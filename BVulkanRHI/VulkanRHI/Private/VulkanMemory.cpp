@@ -63,7 +63,7 @@ namespace VulkanRHI
         // FScopeLock Lock(&FenceLock); // TODO: Multi-thread support
         if (!UsedFences.empty())
         {
-            RHI_LOG_ERROR("No all fences are done\n");        
+            RHI_LOG_ERROR("No all fences are done\n")        
         }
         assert(UsedFences.empty());
 
@@ -114,7 +114,7 @@ namespace VulkanRHI
         case VK_TIMEOUT:
             break;
         default:
-            RHI_LOG_ERROR("Error while waiting fence\n"); 
+            RHI_LOG_ERROR("Error while waiting fence\n") 
             assert(false);
             break;
         }
@@ -192,7 +192,7 @@ namespace VulkanRHI
         case VK_NOT_READY:
             break;
         default:
-            RHI_LOG_ERROR("Error while fetching fence status\n"); 
+            RHI_LOG_ERROR("Error while fetching fence status\n") 
             assert(false);
             break;
         }

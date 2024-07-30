@@ -106,7 +106,7 @@ FVulkanSwapChain::FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevic
     const VkResult Result = VulkanRHI::vkCreateSwapchainKHR(Device.GetInstanceHandle(), &SwapChainCreateInfo, nullptr, &SwapChain);
     if (Result != VK_SUCCESS)
     {
-        RHI_LOG_ERROR("Failed to create SwapChain\n");
+        RHI_LOG_ERROR("Failed to create SwapChain\n")
         return;
     }
 
@@ -148,7 +148,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
         VulkanRHI::vkGetPhysicalDeviceSurfaceSupportKHR(PhysicalDevice, FamilyIndex, Surface, &bSupportsPresent);
         if (bSupportsPresent)
         {
-            RHI_LOG("Queue Family %d Supports Present\n", FamilyIndex);
+            RHI_LOG("Queue Family %d Supports Present\n", FamilyIndex)
         }
         return bSupportsPresent == VK_TRUE;
     };
@@ -156,7 +156,7 @@ void FVulkanDevice::SetupPresentQueue(VkSurfaceKHR Surface)
     const bool bGfx = SupportsPresent(Gpu, GfxQueue);
     if (!bGfx)
     {
-        RHI_LOG_ERROR("Cannot find a compatible Vulkan device that supports surface presentation.\n");
+        RHI_LOG_ERROR("Cannot find a compatible Vulkan device that supports surface presentation.\n")
         assert(false);
         return;
     }

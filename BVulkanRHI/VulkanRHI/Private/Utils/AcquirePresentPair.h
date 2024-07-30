@@ -11,6 +11,7 @@ struct FSimpleShader
     FSimpleShader(FVulkanDevice* InDevice, const char* InFileName)
         : Device(InDevice)
         , FileName(InFileName)
+        , ShaderModule(VK_NULL_HANDLE)
     {
         std::ifstream ShaderFile(FileName, std::ios::ate | std::ios::binary);
 
@@ -35,6 +36,12 @@ struct FSimpleShader
         CreateShaderModule();
     }
 
+    ~FSimpleShader()
+    {
+        VulkanRHI::vkDestroyShaderModule(Device->GetInstanceHandle(), ShaderModule, nullptr);
+        ShaderModule = VK_NULL_HANDLE;
+    }
+    
     void CreateShaderModule()
     {
         // The one catch is that the size of the bytecode is specified in bytes, but the bytecode pointer is a uint32_t pointer rather
@@ -58,7 +65,7 @@ private:
     FVulkanDevice* Device;
     const char* FileName;
     std::vector<char> BinaryCode;
-    VkShaderModule ShaderModule{};
+    VkShaderModule ShaderModule;
 };
 
 /** Just an utility class to handle Acquire : Present experiments */
@@ -74,7 +81,7 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
     {
         ImageAcquiredSemaphore->AddRef();
         ImageRenderedSemaphore->AddRef();
-        FSimpleShader Shader{ Device, "Shaders/HelloVertex.vert" };
+        FSimpleShader Shader{ Device, "Shaders/HelloVertex.spv" };
     }
 
     ~FAcquirePresentPair()
@@ -96,11 +103,11 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
             VK_NULL_HANDLE, // Signaled when an image is available
             &AcquiredImageIndex);
 
-        RHI_LOG("AcquiredImageIndex: %d\n", AcquiredImageIndex);
+        RHI_LOG("AcquiredImageIndex: %d\n", AcquiredImageIndex)
         
         if (InNanoSecondsTimeout != UINT64_MAX && Result == VK_TIMEOUT)
         {
-            RHI_LOG_ERROR("Has failed waiting %llu nano seconds\n", InNanoSecondsTimeout);
+            RHI_LOG_ERROR("Has failed waiting %llu nano seconds\n", InNanoSecondsTimeout)
         }
     }
 

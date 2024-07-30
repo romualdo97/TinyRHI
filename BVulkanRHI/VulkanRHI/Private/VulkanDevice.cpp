@@ -170,7 +170,7 @@ FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
         GpuProps.deviceID,
         string_VkPhysicalDeviceType(GpuProps.deviceType),
         GpuProps.limits.maxBoundDescriptorSets,
-        GpuProps.limits.timestampComputeAndGraphics);
+        GpuProps.limits.timestampComputeAndGraphics)
     
     // ensureMsgf(VendorId != EGpuVendorId::Unknown, TEXT("Unknown vendor ID 0x%x"), GpuProps.vendorID);
 }
@@ -203,7 +203,7 @@ void FVulkanDevice::InitGPU()
             "---- QueueCount= %d\n",
             Index,
             QueueFamilyFlagsToString(QueueFamilyProperty.queueFlags).c_str(),
-            QueueFamilyProperty.queueCount);
+            QueueFamilyProperty.queueCount)
         ++Index;
     }
     
@@ -236,7 +236,7 @@ void FVulkanDevice::CreateDevice()
     std::vector<VkDeviceQueueCreateInfo> QueueFamilyInfos;
     int32_t GfxQueueFamilyIndex = -1;
     int32_t FamilyIndex = -1;
-    RHI_LOG("-- Found %llu Queue Families\n", QueueFamilyProps.size());
+    RHI_LOG("-- Found %llu Queue Families\n", QueueFamilyProps.size())
     for (const VkQueueFamilyProperties& CurrentProps : QueueFamilyProps)
     {
         ++FamilyIndex;
@@ -257,7 +257,7 @@ void FVulkanDevice::CreateDevice()
 
         if (!bIsValidQueue)
         {
-            RHI_LOG("---- Skipping Queue Family at Index %d during logic device creation\n", FamilyIndex);
+            RHI_LOG("---- Skipping Queue Family at Index %d during logic device creation\n", FamilyIndex)
             continue;
         }
 
@@ -277,18 +277,18 @@ void FVulkanDevice::CreateDevice()
     const VkResult Result = VulkanRHI::vkCreateDevice(Gpu, &DeviceCreateInfo, nullptr, &Device);
     if (Result == VK_ERROR_INITIALIZATION_FAILED)
     {
-        RHI_LOG_ERROR("Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n");
+        RHI_LOG_ERROR("Cannot create a Vulkan device. Try updating your video driver to a more recent version.\n")
         return;
     }
 
     if  (Result != VK_SUCCESS)
     {
-        RHI_LOG_ERROR("Failed to create logical device\n");
+        RHI_LOG_ERROR("Failed to create logical device\n")
         return;
     }
 
     // Create Graphics Queue, here we submit command buffers for execution
-    RHI_LOG("-- Created Queue for Graphics, using Queue Family Index %d", GfxQueueFamilyIndex);
+    RHI_LOG("-- Created Queue for Graphics, using Queue Family Index %d", GfxQueueFamilyIndex)
     GfxQueue = new FVulkanQueue{this, static_cast<uint32_t>(GfxQueueFamilyIndex)}; // This cast is safe as we are operating with small numbers
 }
 
@@ -314,6 +314,6 @@ void FVulkanDevice::WaitUntilIdle()
 {
     if (VulkanRHI::vkDeviceWaitIdle(Device) != VK_SUCCESS)
     {
-        RHI_LOG_ERROR("Failed to wait device to be idle\n");
+        RHI_LOG_ERROR("Failed to wait device to be idle\n")
     }
 }

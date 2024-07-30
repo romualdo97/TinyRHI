@@ -8,9 +8,17 @@ class FScopedTimer // NOLINT(cppcoreguidelines-special-member-functions)
 public:
     FScopedTimer(const char* InFunctionName, const char* InDebugName = nullptr)
         : FunctionName(InFunctionName)
-        , DebugName(InDebugName)
+        , DebugTagName(InDebugName)
     {
-        RHI_LOG("[%s] %s started\n", FunctionName, DebugName);
+        if (DebugTagName)
+        {
+            RHI_LOG("[%s] (tag:%s) started\n", FunctionName, DebugTagName)
+        }
+        else
+        {
+            RHI_LOG("[%s] started\n", FunctionName)
+        }
+        
         StartTime = std::chrono::high_resolution_clock::now();
     }
 
@@ -18,13 +26,21 @@ public:
     {
         const std::chrono::time_point<std::chrono::high_resolution_clock> EndTime = std::chrono::high_resolution_clock::now();
         const std::chrono::microseconds Duration = std::chrono::duration_cast<std::chrono::microseconds>(EndTime - StartTime);
-        RHI_LOG("[%s] %s ended after %llu microseconds\n", FunctionName, DebugName, Duration.count());
-        FunctionName = nullptr;
-        DebugName = nullptr;
-    }
-private:
+
+        if (DebugTagName)
+        {
+            RHI_LOG("[%s] (tag:%s) ended after %llu microseconds\n", FunctionName, DebugTagName, Duration.count())            
+        }
+        else
+        {
+            RHI_LOG("[%s] ended after %llu microseconds\n", FunctionName, Duration.count())            
+        }
         
+        FunctionName = nullptr;
+        DebugTagName = nullptr;
+    }
+private:    
     const char* FunctionName;
-    const char* DebugName;
+    const char* DebugTagName;
     std::chrono::time_point<std::chrono::high_resolution_clock> StartTime;
 };
