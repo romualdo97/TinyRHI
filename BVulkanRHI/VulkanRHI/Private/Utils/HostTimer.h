@@ -10,7 +10,7 @@ public:
         : FunctionName(InFunctionName)
         , DebugName(InDebugName)
     {
-        RHI_LOG("[%s] %s started\n", __FUNCTION__, DebugName);
+        RHI_LOG("[%s] %s started\n", FunctionName, DebugName);
         StartTime = std::chrono::high_resolution_clock::now();
     }
 
@@ -18,7 +18,7 @@ public:
     {
         const std::chrono::time_point<std::chrono::high_resolution_clock> EndTime = std::chrono::high_resolution_clock::now();
         const std::chrono::microseconds Duration = std::chrono::duration_cast<std::chrono::microseconds>(EndTime - StartTime);
-        RHI_LOG("[%s] %s ended after %llu microseconds\n", __FUNCTION__, DebugName, Duration.count());
+        RHI_LOG("[%s] %s ended after %llu microseconds\n", FunctionName, DebugName, Duration.count());
         FunctionName = nullptr;
         DebugName = nullptr;
     }

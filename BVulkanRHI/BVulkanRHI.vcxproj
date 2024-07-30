@@ -158,6 +158,7 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="GenericPlatform\Private\GenericWindow.cpp" />
+    <ClCompile Include="VulkanRHI\Private\Utils\Logs.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanCommandBuffer.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanExtensions.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanLayers.cpp" />

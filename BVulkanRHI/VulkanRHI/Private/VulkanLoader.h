@@ -59,6 +59,7 @@
     EnumMacro(PFN_vkGetEventStatus, vkGetEventStatus) \
     EnumMacro(PFN_vkSetEvent, vkSetEvent) \
     EnumMacro(PFN_vkResetEvent, vkResetEvent) \
+    EnumMacro(PFN_vkCreateShaderModule, vkCreateShaderModule) \
 
 // List all surface Vulkan entry points used by Unreal that need to be loaded manually
 #define ENUM_VK_ENTRYPOINTS_SURFACE_INSTANCE(EnumMacro) \

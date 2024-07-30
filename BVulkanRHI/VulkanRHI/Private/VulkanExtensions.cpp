@@ -29,7 +29,7 @@ static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutE
 
         if (!bIsSupported)
         {
-            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
+            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index]);
             InOutExtensions.erase(InOutExtensions.begin() + Index);
             --Index;
         }        
