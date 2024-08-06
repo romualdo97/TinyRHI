@@ -74,9 +74,6 @@ std::vector<const char*> FVulkanDeviceExtension::GetSupportedAndActiveExtensions
     // Generic simple extensions:
     OutExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     // OutExtensions.push_back("VK_EXT_swapchain_maintenance1");
-
-    // Debug extension:
-    OutExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     
     FVulkanPlatform::GetDeviceExtensions(OutExtensions);
 
@@ -93,6 +90,8 @@ std::vector<const char*> FVulkanInstanceExtension::GetSupportedAndActiveExtensio
 
     OutExtensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
     
+    // Debug extension:
+    OutExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     FVulkanPlatform::GetInstanceExtensions(OutExtensions);
 
     // Check support

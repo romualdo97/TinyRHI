@@ -61,6 +61,10 @@
     EnumMacro(PFN_vkResetEvent, vkResetEvent) \
     EnumMacro(PFN_vkCreateShaderModule, vkCreateShaderModule) \
     EnumMacro(PFN_vkDestroyShaderModule, vkDestroyShaderModule) \
+    EnumMacro(PFN_vkCreateGraphicsPipelines, vkCreateGraphicsPipelines) \
+    EnumMacro(PFN_vkDestroyPipeline, vkDestroyPipeline) \
+    EnumMacro(PFN_vkCreatePipelineLayout, vkCreatePipelineLayout) \
+    EnumMacro(PFN_vkDestroyPipelineLayout, vkDestroyPipelineLayout) \
 
 // List all surface Vulkan entry points used by Unreal that need to be loaded manually
 #define ENUM_VK_ENTRYPOINTS_SURFACE_INSTANCE(EnumMacro) \

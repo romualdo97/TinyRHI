@@ -6,7 +6,7 @@
 #include "Logs.h"
 #include <fstream>
 
-struct FSimpleShader
+struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleShader(FVulkanDevice* InDevice, const char* InFileName)
         : Device(InDevice)
@@ -66,6 +66,157 @@ private:
     const char* FileName;
     std::vector<char> BinaryCode;
     VkShaderModule ShaderModule;
+};
+
+struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
+{
+    FSimplePipeline(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain)
+        : Device(InDevice)
+        , SwapChain(InSwapChain)
+        , Pipeline(VK_NULL_HANDLE)
+        , PipelineLayout(VK_NULL_HANDLE)
+    {
+
+        // Define the dynamic states
+        std::vector<VkDynamicState> DynamicState { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+        VkPipelineDynamicStateCreateInfo DynamicStateStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            static_cast<uint32_t>(DynamicState.size()),
+            DynamicState.data()
+        };
+
+        // Create the vertex input description
+        VkPipelineVertexInputStateCreateInfo VertexInputStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            0, nullptr,
+            0, nullptr
+        };
+
+        // Input assembly
+        VkPipelineInputAssemblyStateCreateInfo InputAssemblyStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+            VK_FALSE
+        };
+
+        // Viewport
+        VkViewport Viewport
+        {
+            0, 0,
+            static_cast<float>(SwapChain->GetWidth()),
+            static_cast<float>(SwapChain->GetHeight()),
+            0, 1
+        };
+
+        VkRect2D ScissorRect
+        {
+            VkOffset2D{ 0, 0 },
+            VkExtent2D{ SwapChain->GetWidth(), SwapChain->GetHeight() }
+        };
+        
+        VkPipelineViewportStateCreateInfo ViewportStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            1, nullptr, // &Viewport, (Set dynamically)
+            1, nullptr // &ScissorRect (Set dynamically)
+        };
+        
+        // Rasterizer
+        VkPipelineRasterizationStateCreateInfo RasterizationStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_FALSE,
+            VK_FALSE, // If rasterizerDiscardEnable is set to VK_TRUE, then geometry never passes through the rasterizer stage. This basically disables any output to the framebuffer.
+            VK_POLYGON_MODE_FILL, // Using any mode other than fill requires enabling a GPU feature.
+            VK_CULL_MODE_BACK_BIT,
+            VK_FRONT_FACE_CLOCKWISE,
+            VK_FALSE, 0, 0, 0,
+            1.0f
+        };
+
+        // Multisampling (needs more study)
+        VkPipelineMultisampleStateCreateInfo MultisampleStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_SAMPLE_COUNT_1_BIT,
+            VK_FALSE,
+            1.0f,
+            nullptr,
+            VK_FALSE,
+            VK_FALSE
+        };
+
+        // Color blend
+        VkPipelineColorBlendAttachmentState ColorBlendAttachment
+        {
+            VK_FALSE,
+            VK_BLEND_FACTOR_ONE,
+            VK_BLEND_FACTOR_ZERO,
+            VK_BLEND_OP_ADD,
+            VK_BLEND_FACTOR_ONE,
+            VK_BLEND_FACTOR_ZERO,
+            VK_BLEND_OP_ADD,
+            VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT   
+        };
+
+        VkPipelineColorBlendStateCreateInfo ColorBlendStateCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_FALSE,
+            VK_LOGIC_OP_COPY,
+            1, &ColorBlendAttachment,
+            { 0.0f, 0.0f, 0.0f, 0.0f  } // blendConstants is a pointer to an array of four values used as the R, G, B, and A components of the blend constant that are used in blending, depending on the blend factor.
+        };
+
+        // Pipeline layout
+        VkPipelineLayoutCreateInfo PipelineLayoutCreateInfo
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+            nullptr,
+            0,
+            0, nullptr,
+            0, nullptr
+        };
+        if (VulkanRHI::vkCreatePipelineLayout(Device->GetInstanceHandle(), &PipelineLayoutCreateInfo, nullptr, &PipelineLayout) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("Failed to create pipeline layout\n")
+            assert(false);
+        }
+        
+        VkGraphicsPipelineCreateInfo PipelineCreateInfo;        
+        if (VulkanRHI::vkCreateGraphicsPipelines(Device->GetInstanceHandle(), VK_NULL_HANDLE, 1, &PipelineCreateInfo, nullptr, &Pipeline) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("Failed to create graphic pipeline\n")
+        }
+    }
+
+    ~FSimplePipeline()
+    {
+        VulkanRHI::vkDestroyPipeline(Device->GetInstanceHandle(), Pipeline, nullptr);
+        VulkanRHI::vkDestroyPipelineLayout(Device->GetInstanceHandle(), PipelineLayout, nullptr);
+    }
+
+    FVulkanDevice* Device;
+    FVulkanSwapChain* SwapChain;
+    VkPipeline Pipeline;
+    VkPipelineLayout PipelineLayout;
 };
 
 /** Just an utility class to handle Acquire : Present experiments */
