@@ -6,6 +6,8 @@
 #include "Logs.h"
 #include <fstream>
 
+#include "../../../GenericPlatform/GenericWindow.h"
+
 struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleShader(FVulkanDevice* InDevice, const char* InFileName)
@@ -13,8 +15,15 @@ struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
         , FileName(InFileName)
         , ShaderModule(VK_NULL_HANDLE)
     {
-        std::ifstream ShaderFile(FileName, std::ios::ate | std::ios::binary);
+        constexpr uint64_t MaxFilePathSize = 128;
+        char ShadersDir[MaxFilePathSize] = "Shaders/";
+        if (strcat_s(ShadersDir, MaxFilePathSize, InFileName) != 0)
+        {
+            RHI_LOG_ERROR("Failed to deduct file path for shader %s", InFileName)
+            assert(false);
+        }
 
+        std::ifstream ShaderFile(ShadersDir, std::ios::ate | std::ios::binary);
         if (!ShaderFile.is_open())
         {
             RHI_LOG_ERROR("Failed to open shader file %s\n", FileName)
@@ -41,7 +50,10 @@ struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
         VulkanRHI::vkDestroyShaderModule(Device->GetInstanceHandle(), ShaderModule, nullptr);
         ShaderModule = VK_NULL_HANDLE;
     }
-    
+
+    VkShaderModule GetShaderModule() const { return ShaderModule; }
+
+private:
     void CreateShaderModule()
     {
         // The one catch is that the size of the bytecode is specified in bytes, but the bytecode pointer is a uint32_t pointer rather
@@ -70,12 +82,38 @@ private:
 
 struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FSimplePipeline(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain)
+    FSimplePipeline(FVulkanDevice* InDevice, const uint32_t ViewportWidth, const uint32_t ViewportHeight)
         : Device(InDevice)
-        , SwapChain(InSwapChain)
         , Pipeline(VK_NULL_HANDLE)
         , PipelineLayout(VK_NULL_HANDLE)
     {
+        // Define the vertex shader stage
+        FSimpleShader VertexShader{ Device, "HelloVertex.spv" };
+        VkPipelineShaderStageCreateInfo VertexShaderStage
+        {
+            VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_SHADER_STAGE_VERTEX_BIT,
+            VertexShader.GetShaderModule(),
+            "main",
+            nullptr
+        };
+
+        // Define the fragment shader stage
+        FSimpleShader FragmentShader{ Device, "HelloFragment.spv" };
+        VkPipelineShaderStageCreateInfo FragmentShaderStage
+       {
+           VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+           nullptr,
+           0,
+           VK_SHADER_STAGE_FRAGMENT_BIT,
+           FragmentShader.GetShaderModule(),
+           "main",
+           nullptr
+       };
+
+        VkPipelineShaderStageCreateInfo ShaderStages[2]{ VertexShaderStage, FragmentShaderStage };
 
         // Define the dynamic states
         std::vector<VkDynamicState> DynamicState { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
@@ -112,15 +150,15 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
         VkViewport Viewport
         {
             0, 0,
-            static_cast<float>(SwapChain->GetWidth()),
-            static_cast<float>(SwapChain->GetHeight()),
+            static_cast<float>(ViewportWidth),
+            static_cast<float>(ViewportHeight),
             0, 1
         };
 
         VkRect2D ScissorRect
         {
             VkOffset2D{ 0, 0 },
-            VkExtent2D{ SwapChain->GetWidth(), SwapChain->GetHeight() }
+            VkExtent2D{ ViewportWidth, ViewportHeight }
         };
         
         VkPipelineViewportStateCreateInfo ViewportStateCreateInfo
@@ -199,8 +237,28 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
             RHI_LOG_ERROR("Failed to create pipeline layout\n")
             assert(false);
         }
-        
-        VkGraphicsPipelineCreateInfo PipelineCreateInfo;        
+
+        VkGraphicsPipelineCreateInfo PipelineCreateInfo
+        {
+            VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+            nullptr,
+            0,
+            2, ShaderStages,
+            &VertexInputStateCreateInfo,
+            &InputAssemblyStateCreateInfo,
+            nullptr,
+            &ViewportStateCreateInfo,
+            &RasterizationStateCreateInfo,
+            &MultisampleStateCreateInfo,
+            nullptr,
+            &ColorBlendStateCreateInfo,
+            &DynamicStateStateCreateInfo,
+            PipelineLayout,
+            VK_NULL_HANDLE,
+            0,
+            VK_NULL_HANDLE,
+            0
+        };
         if (VulkanRHI::vkCreateGraphicsPipelines(Device->GetInstanceHandle(), VK_NULL_HANDLE, 1, &PipelineCreateInfo, nullptr, &Pipeline) != VK_SUCCESS)
         {
             RHI_LOG_ERROR("Failed to create graphic pipeline\n")
@@ -214,7 +272,6 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
     FVulkanDevice* Device;
-    FVulkanSwapChain* SwapChain;
     VkPipeline Pipeline;
     VkPipelineLayout PipelineLayout;
 };
@@ -222,17 +279,18 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
 /** Just an utility class to handle Acquire : Present experiments */
 struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FAcquirePresentPair(FVulkanDevice* InDevice, const VkSwapchainKHR InSwapChainHandle, const char* InDebugName = nullptr)
+    FAcquirePresentPair(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain, const char* InDebugName = nullptr)
         : Device(InDevice)
+        , SwapChain(InSwapChain)
         , ImageAcquiredSemaphore(new VulkanRHI::FSemaphore{ *Device })
         , ImageRenderedSemaphore(new VulkanRHI::FSemaphore{ *Device })
-        , SwapChainHandle(InSwapChainHandle)
         , AcquiredImageIndex(UINT32_MAX)
         , DebugName(InDebugName)
     {
         ImageAcquiredSemaphore->AddRef();
         ImageRenderedSemaphore->AddRef();
-        FSimpleShader Shader{ Device, "Shaders/HelloVertex.spv" };
+        FSimplePipeline HelloPipeline{ InDevice, SwapChain->GetWidth(), SwapChain->GetHeight() };
+        FGenericApp::RequestExit();
     }
 
     ~FAcquirePresentPair()
@@ -248,7 +306,7 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
         const VkSemaphore SemaphoreHandle = ImageAcquiredSemaphore->GetHandle();
         const VkResult Result = VulkanRHI::vkAcquireNextImageKHR(
             Device->GetInstanceHandle(),
-            SwapChainHandle,
+            SwapChain->GetHandle(),
             InNanoSecondsTimeout,
             SemaphoreHandle, // Signaled when an image is available
             VK_NULL_HANDLE, // Signaled when an image is available
@@ -288,7 +346,7 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
             VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
             nullptr,
             1, &SemaphoreHandle,
-            1, &SwapChainHandle,
+            1, &SwapChain->GetHandle(),
             &AcquiredImageIndex, &Results
         };
         VulkanRHI::vkQueuePresentKHR(Device->GetPresentQueue()->GetHandle(), &PresentInfo);
@@ -301,9 +359,9 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
     // }
     
     FVulkanDevice* Device;
+    FVulkanSwapChain* SwapChain;
     VulkanRHI::FSemaphore* ImageAcquiredSemaphore;
     VulkanRHI::FSemaphore* ImageRenderedSemaphore;
-    VkSwapchainKHR SwapChainHandle;
     uint32_t AcquiredImageIndex;
     const char* DebugName;
 };

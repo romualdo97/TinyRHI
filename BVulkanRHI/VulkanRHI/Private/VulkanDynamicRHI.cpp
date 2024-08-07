@@ -266,7 +266,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
 
     CommandBufferManager->SubmitCommandBuffer();
 
-    GAcquirePresentPair = new FAcquirePresentPair{ Device, SwapChain->GetHandle() };
+    GAcquirePresentPair = new FAcquirePresentPair{ Device, SwapChain };
 }
 
 void FVulkanDynamicRHI::DoExperimentsTick()

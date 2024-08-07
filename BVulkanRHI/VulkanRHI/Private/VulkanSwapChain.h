@@ -9,7 +9,7 @@ class FVulkanSwapChain
 public:
     FVulkanSwapChain(VkInstance InInstance, FVulkanDevice& InDevice, void* WindowHandle, uint32_t Width, uint32_t Height, std::vector<VkImage>& OutImages);
     void Destroy();
-    VkSwapchainKHR GetHandle() const { return SwapChain; }
+    const VkSwapchainKHR& GetHandle() const { return SwapChain; }
 
     uint32_t GetWidth() const { return InternalWidth; }
     uint32_t GetHeight() const { return InternalHeight; }
