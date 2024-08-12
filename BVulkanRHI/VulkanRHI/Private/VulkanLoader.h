@@ -65,6 +65,29 @@
     EnumMacro(PFN_vkDestroyPipeline, vkDestroyPipeline) \
     EnumMacro(PFN_vkCreatePipelineLayout, vkCreatePipelineLayout) \
     EnumMacro(PFN_vkDestroyPipelineLayout, vkDestroyPipelineLayout) \
+    EnumMacro(PFN_vkCreateSampler, vkCreateSampler) \
+    EnumMacro(PFN_vkDestroySampler, vkDestroySampler) \
+    EnumMacro(PFN_vkCreateDescriptorSetLayout, vkCreateDescriptorSetLayout) \
+    EnumMacro(PFN_vkDestroyDescriptorSetLayout, vkDestroyDescriptorSetLayout) \
+    EnumMacro(PFN_vkCreateDescriptorPool, vkCreateDescriptorPool) \
+    EnumMacro(PFN_vkDestroyDescriptorPool, vkDestroyDescriptorPool) \
+    EnumMacro(PFN_vkResetDescriptorPool, vkResetDescriptorPool) \
+    EnumMacro(PFN_vkAllocateDescriptorSets, vkAllocateDescriptorSets) \
+    EnumMacro(PFN_vkFreeDescriptorSets, vkFreeDescriptorSets) \
+    EnumMacro(PFN_vkUpdateDescriptorSets, vkUpdateDescriptorSets) \
+    EnumMacro(PFN_vkCreateFramebuffer, vkCreateFramebuffer) \
+    EnumMacro(PFN_vkDestroyFramebuffer, vkDestroyFramebuffer) \
+    EnumMacro(PFN_vkCreateRenderPass, vkCreateRenderPass) \
+    EnumMacro(PFN_vkDestroyRenderPass, vkDestroyRenderPass) \
+    EnumMacro(PFN_vkCmdBeginRenderPass, vkCmdBeginRenderPass) \
+    EnumMacro(PFN_vkCmdEndRenderPass, vkCmdEndRenderPass) \
+    EnumMacro(PFN_vkCmdNextSubpass, vkCmdNextSubpass) \
+    EnumMacro(PFN_vkCmdBindPipeline, vkCmdBindPipeline) \
+    EnumMacro(PFN_vkCmdSetViewport, vkCmdSetViewport) \
+    EnumMacro(PFN_vkCmdSetScissor, vkCmdSetScissor) \
+    EnumMacro(PFN_vkCmdDraw, vkCmdDraw) \
+    EnumMacro(PFN_vkCreateImageView, vkCreateImageView) \
+    EnumMacro(PFN_vkDestroyImageView, vkDestroyImageView)
 
 // List all surface Vulkan entry points used by Unreal that need to be loaded manually
 #define ENUM_VK_ENTRYPOINTS_SURFACE_INSTANCE(EnumMacro) \

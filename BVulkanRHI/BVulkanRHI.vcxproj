@@ -116,8 +116,13 @@
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PreBuildEvent>
+      <Command>$(SolutionDir)$(ProjectName)\Shaders\CompileShaders.cmd</Command>
+      <Message>Compiling shaders to byte code</Message>
+    </PreBuildEvent>
     <PostBuildEvent>
-      <Command>xcopy /hievky "$(SolutionDir)$(ProjectName)\Shaders" "$(TargetDir)Shaders"</Command>
+      <Command>@echo off^ xcopy /hievky "$(SolutionDir)$(ProjectName)\Shaders" "$(TargetDir)Shaders"</Command>
+      <Message>Copying shaders byte code into TargetDir</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -157,6 +162,10 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+    <PreBuildEvent>
+      <Command>$(SolutionDir)$(ProjectName)\Shaders\CompileShaders.cmd</Command>
+      <Message>Compiling shaders to byte code</Message>
+    </PreBuildEvent>
     <PostBuildEvent>
       <Command>xcopy /hievky "$(SolutionDir)$(ProjectName)\Shaders" "$(TargetDir)Shaders"</Command>
     </PostBuildEvent>
@@ -178,7 +187,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GenericPlatform\GenericWindow.h" />
-    <ClInclude Include="VulkanRHI\Private\Utils\AcquirePresentPair.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\SimpleFrameManager.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\HostTimer.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\Logs.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandBuffer.h" />

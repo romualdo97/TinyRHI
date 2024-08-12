@@ -9,7 +9,7 @@
 #include "VulkanQueue.h"
 #include "VulkanSwapChain.h"
 #include "Utils/HostTimer.h"
-#include "Utils/AcquirePresentPair.h"
+#include "Utils/SimpleFrameManager.h"
 
 #include <cassert>
 #include <iostream>
@@ -17,7 +17,7 @@
 #include <vector>
 
 static void* GOsWindowHandle = nullptr;
-FAcquirePresentPair* GAcquirePresentPair;
+FSimpleFrameManager* GMySimpleFrameManager;
 
 static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
 {
@@ -266,7 +266,7 @@ void FVulkanDynamicRHI::DoExperimentsSetup()
 
     CommandBufferManager->SubmitCommandBuffer();
 
-    GAcquirePresentPair = new FAcquirePresentPair{ Device, SwapChain };
+    GMySimpleFrameManager = new FSimpleFrameManager{ Device, SwapChain, Images };
 }
 
 void FVulkanDynamicRHI::DoExperimentsTick()
@@ -279,9 +279,9 @@ void FVulkanDynamicRHI::DoExperimentsTick()
     RHI_LOG("FrameCount: %llu\n", FrameCount)
     FScopedTimer FrameTimer{ __FUNCTION__ };
 
-    GAcquirePresentPair->DoAcquire();
-    GAcquirePresentPair->DoSubmit(CommandBufferManager);
-    GAcquirePresentPair->DoPresent();
+    GMySimpleFrameManager->DoAcquire();
+    GMySimpleFrameManager->DoSubmit(CommandBufferManager);
+    GMySimpleFrameManager->DoPresent();
 
     {
         FScopedTimer Timer{ __FUNCTION__, "WaitCommandBuffer()" };
@@ -305,8 +305,8 @@ void FVulkanDynamicRHI::Shutdown()
     
     Device->PrepareForDestroy();
 
-    delete GAcquirePresentPair;
-    GAcquirePresentPair = nullptr;
+    delete GMySimpleFrameManager;
+    GMySimpleFrameManager = nullptr;
     
     SwapChain->Destroy();
     

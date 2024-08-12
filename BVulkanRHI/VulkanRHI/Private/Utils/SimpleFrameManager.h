@@ -15,6 +15,8 @@ struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
         , FileName(InFileName)
         , ShaderModule(VK_NULL_HANDLE)
     {
+        FScopedTimer Timer{ __FUNCTION__, InFileName };
+
         constexpr uint64_t MaxFilePathSize = 128;
         char ShadersDir[MaxFilePathSize] = "Shaders/";
         if (strcat_s(ShadersDir, MaxFilePathSize, InFileName) != 0)
@@ -80,13 +82,17 @@ private:
     VkShaderModule ShaderModule;
 };
 
-struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
+class FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FSimplePipeline(FVulkanDevice* InDevice, const uint32_t ViewportWidth, const uint32_t ViewportHeight)
+public:
+    FSimplePipeline(FVulkanDevice* InDevice, VkFormat InFormat)
         : Device(InDevice)
         , Pipeline(VK_NULL_HANDLE)
         , PipelineLayout(VK_NULL_HANDLE)
+        , RenderPass(VK_NULL_HANDLE)
     {
+        FScopedTimer Timer{ __FUNCTION__, "Created Graphics Pipeline" };
+
         // Define the vertex shader stage
         FSimpleShader VertexShader{ Device, "HelloVertex.spv" };
         VkPipelineShaderStageCreateInfo VertexShaderStage
@@ -147,27 +153,13 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
         };
 
         // Viewport
-        VkViewport Viewport
-        {
-            0, 0,
-            static_cast<float>(ViewportWidth),
-            static_cast<float>(ViewportHeight),
-            0, 1
-        };
-
-        VkRect2D ScissorRect
-        {
-            VkOffset2D{ 0, 0 },
-            VkExtent2D{ ViewportWidth, ViewportHeight }
-        };
-        
         VkPipelineViewportStateCreateInfo ViewportStateCreateInfo
         {
             VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
             nullptr,
             0,
-            1, nullptr, // &Viewport, (Set dynamically)
-            1, nullptr // &ScissorRect (Set dynamically)
+            1, nullptr, // &Viewport, (Set dynamically as command)
+            1, nullptr // &ScissorRect (Set dynamically as command)
         };
         
         // Rasterizer
@@ -238,6 +230,60 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
             assert(false);
         }
 
+        // Describe the render pass attachment
+
+        VkAttachmentDescription ColorAttachmentDescription
+        {
+            0,
+            InFormat,
+            VK_SAMPLE_COUNT_1_BIT,
+            VK_ATTACHMENT_LOAD_OP_CLEAR,
+            VK_ATTACHMENT_STORE_OP_STORE,
+            VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+            VK_ATTACHMENT_STORE_OP_DONT_CARE,
+            VK_IMAGE_LAYOUT_UNDEFINED, // Is the layout the attachment image subresource will be in when a render pass instance begins.
+            VK_IMAGE_LAYOUT_PRESENT_SRC_KHR //  Is the layout the attachment image subresource will be transitioned to when a render pass instance ends.
+        };
+
+        VkAttachmentReference AttachmentReference
+        {
+            0, // Is either an integer value identifying an attachment at the corresponding index in VkRenderPassCreateInfo::pAttachments, or VK_ATTACHMENT_UNUSED to signify that this attachment is not used.
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL // Value specifying the layout the attachment uses during the sub pass.
+        };
+
+        // Describe the sub pass https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkSubpassDescription.html
+
+        VkSubpassDescription SubpassDescription
+        {
+            0,
+            VK_PIPELINE_BIND_POINT_GRAPHICS, // Specify the bind point of a pipeline object to a command buffer
+            0,
+            nullptr,
+            1,
+            &AttachmentReference,
+            nullptr,
+            nullptr,
+            0,
+            nullptr
+        };
+
+        // Create the Render Pass
+        VkRenderPassCreateInfo RenderPassCreateInfo
+        {
+            VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+            nullptr,
+            0,
+            1, &ColorAttachmentDescription,
+            1, &SubpassDescription,
+            0, nullptr
+        };
+        if (VulkanRHI::vkCreateRenderPass(Device->GetInstanceHandle(), &RenderPassCreateInfo, nullptr, &RenderPass) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("Failed to create render pass\n")
+            assert(false);
+            return;
+        }
+        
         VkGraphicsPipelineCreateInfo PipelineCreateInfo
         {
             VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
@@ -254,7 +300,7 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
             &ColorBlendStateCreateInfo,
             &DynamicStateStateCreateInfo,
             PipelineLayout,
-            VK_NULL_HANDLE,
+            RenderPass,
             0,
             VK_NULL_HANDLE,
             0
@@ -267,36 +313,140 @@ struct FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
 
     ~FSimplePipeline()
     {
-        VulkanRHI::vkDestroyPipeline(Device->GetInstanceHandle(), Pipeline, nullptr);
-        VulkanRHI::vkDestroyPipelineLayout(Device->GetInstanceHandle(), PipelineLayout, nullptr);
+        const VkDevice DeviceHandle = Device->GetInstanceHandle();
+        VulkanRHI::vkDestroyRenderPass(DeviceHandle, RenderPass, nullptr);
+        VulkanRHI::vkDestroyPipelineLayout(DeviceHandle, PipelineLayout, nullptr);
+        VulkanRHI::vkDestroyPipeline(DeviceHandle, Pipeline, nullptr);
     }
 
+    VkPipeline GetHandle() const { return Pipeline; }
+    VkRenderPass GetRenderPass() const { return RenderPass; }
+
+private:
     FVulkanDevice* Device;
     VkPipeline Pipeline;
     VkPipelineLayout PipelineLayout;
+    VkRenderPass RenderPass;
+};
+
+class FSimpleFrameBuffers // NOLINT(cppcoreguidelines-special-member-functions)
+{
+public:
+    FSimpleFrameBuffers(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain, const std::vector<VkImage>& InImages, VkRenderPass InRenderPass)
+        : Device(InDevice)
+        , SwapChain(InSwapChain)
+    {
+        FScopedTimer Timer{ __FUNCTION__, "Created Frame Buffer" };
+
+        // Create image views
+        for (const VkImage& Image : InImages)
+        {
+            VkImageView ImageView = CreateImageView(Image);
+            ImageViews.push_back(ImageView);
+
+            VkFramebufferCreateInfo FrameBufferCreateInfo
+            {
+                VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+                nullptr,
+                0,
+                InRenderPass,
+                1, &ImageView,
+                SwapChain->GetWidth(),
+                SwapChain->GetHeight(),
+                1
+            };
+
+            VkFramebuffer Framebuffer;
+            if (VulkanRHI::vkCreateFramebuffer(Device->GetInstanceHandle(), &FrameBufferCreateInfo, nullptr, &Framebuffer) != VK_SUCCESS)
+            {
+                RHI_LOG_ERROR("Failed to create framebuffer")
+                assert(false);
+                return;
+            }
+
+            FrameBuffers.push_back(Framebuffer);            
+        }        
+    }
+
+    ~FSimpleFrameBuffers()
+    {
+        for (uint64_t Index = 0; Index < FrameBuffers.size(); Index++)
+        {
+            VulkanRHI::vkDestroyImageView(Device->GetInstanceHandle(), ImageViews[Index], nullptr);
+            VulkanRHI::vkDestroyFramebuffer(Device->GetInstanceHandle(), FrameBuffers[Index], nullptr);
+        }
+    }
+
+    VkFramebuffer GetFrameBufferByAcquiredImageIndex(const uint32_t ImageIndex) const
+    {
+        return FrameBuffers[ImageIndex];
+    }
+    
+private:
+    VkImageView CreateImageView(const VkImage& Image) const
+    {
+        constexpr VkImageSubresourceRange ImageSubresourceRange
+        {
+            VK_IMAGE_ASPECT_COLOR_BIT,
+            0, 1,
+            0, 1
+        };
+
+        const VkImageViewCreateInfo ImageViewCreateInfo
+        {
+            VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            nullptr,
+            0,
+            Image,
+            VK_IMAGE_VIEW_TYPE_2D,
+            SwapChain->GetFormat(),
+            { VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY , VK_COMPONENT_SWIZZLE_IDENTITY  },
+            ImageSubresourceRange
+        };
+
+        VkImageView ImageView;
+        if (VulkanRHI::vkCreateImageView(Device->GetInstanceHandle(), &ImageViewCreateInfo, nullptr, &ImageView) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("Failed to create image view")
+            assert(false);
+            return VK_NULL_HANDLE;
+        }
+
+        return ImageView;
+    }
+    
+private:
+    FVulkanDevice* Device;
+    FVulkanSwapChain* SwapChain;
+    std::vector<VkImageView> ImageViews;
+    std::vector<VkFramebuffer> FrameBuffers;
 };
 
 /** Just an utility class to handle Acquire : Present experiments */
-struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
+struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FAcquirePresentPair(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain, const char* InDebugName = nullptr)
+    FSimpleFrameManager(FVulkanDevice* InDevice, FVulkanSwapChain* InSwapChain, const std::vector<VkImage>& InImages, const char* InDebugName = nullptr)
         : Device(InDevice)
         , SwapChain(InSwapChain)
         , ImageAcquiredSemaphore(new VulkanRHI::FSemaphore{ *Device })
         , ImageRenderedSemaphore(new VulkanRHI::FSemaphore{ *Device })
         , AcquiredImageIndex(UINT32_MAX)
+        , Pipeline(new FSimplePipeline{ Device, SwapChain->GetFormat() })
+        , FrameBuffers(new FSimpleFrameBuffers{ Device, SwapChain, InImages, Pipeline->GetRenderPass() })
         , DebugName(InDebugName)
     {
+        // Add a ref so we can re-use the semaphores
         ImageAcquiredSemaphore->AddRef();
         ImageRenderedSemaphore->AddRef();
-        FSimplePipeline HelloPipeline{ InDevice, SwapChain->GetWidth(), SwapChain->GetHeight() };
-        FGenericApp::RequestExit();
+        // FGenericApp::RequestExit();
     }
 
-    ~FAcquirePresentPair()
+    ~FSimpleFrameManager()
     {
         ImageAcquiredSemaphore->Release();
         ImageRenderedSemaphore->Release();
+        delete FrameBuffers;
+        delete Pipeline;
     }
 
     void DoAcquire(uint64_t InNanoSecondsTimeout = UINT64_MAX)
@@ -325,12 +475,61 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
         FScopedTimer Timer{ __FUNCTION__, DebugName };
 
         InCommandBufferManager->RefreshFenceStatus(nullptr);
-        
-        // Dummy command, only used to 'wait host' until `ImageAcquiredSemaphore` has been reset, by waiting on Command->Fence 
+
+        // Begin command recording
         InCommandBufferManager->Init();
-        
+
+        // Command waits ImageAcquiredSemaphore to be signaled
         InCommandBufferManager->GetCommandBuffer()->AddWaitSemaphore(VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, ImageAcquiredSemaphore);
 
+        // Get command buffer handle, this will be moved into FVulkanCommandBufferManager
+        const VkCommandBuffer CommandBufferHandle = InCommandBufferManager->GetCommandBuffer()->GetHandle();
+
+        // Begin render pass
+        VkClearValue ClearColorValue{ VkClearColorValue{ { 0.0f, 0.65f, 1.0f  } } };
+        const VkRenderPassBeginInfo RenderPassBeginInfo
+        {
+            VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+            nullptr,
+            Pipeline->GetRenderPass(),
+            FrameBuffers->GetFrameBufferByAcquiredImageIndex(AcquiredImageIndex),
+            VkRect2D
+            {
+                VkOffset2D{ 0, 0, },
+                VkExtent2D{ SwapChain->GetWidth(), SwapChain->GetHeight() }
+            },
+            1, &ClearColorValue
+        };
+        VulkanRHI::vkCmdBeginRenderPass(CommandBufferHandle, &RenderPassBeginInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+        // Bind cmd buffer to the graphics pipeline
+        VulkanRHI::vkCmdBindPipeline(CommandBufferHandle, VK_PIPELINE_BIND_POINT_GRAPHICS, Pipeline->GetHandle());
+
+        // Set viewport dynamically
+        const VkViewport Viewport
+        {
+            0, 0,
+            static_cast<float>(SwapChain->GetWidth()),
+            static_cast<float>(SwapChain->GetHeight()),
+            0, 1
+        };
+        VulkanRHI::vkCmdSetViewport(CommandBufferHandle, 0, 1, &Viewport);
+
+        // Set scissor dynamically        
+        const VkRect2D ScissorRect
+        {
+            VkOffset2D{ 0, 0 },
+            VkExtent2D{ SwapChain->GetWidth(), SwapChain->GetHeight() }
+        };
+        VulkanRHI::vkCmdSetScissor(CommandBufferHandle, 0, 1, &ScissorRect);
+        
+        // Draw a triangle!!!
+        VulkanRHI::vkCmdDraw(CommandBufferHandle, 3, 1, 0, 0);
+        
+        // End render pass
+        VulkanRHI::vkCmdEndRenderPass(CommandBufferHandle);
+        
+        // End command recording and submit to queue
         VkSemaphore SemaphoreHandle = ImageRenderedSemaphore->GetHandle();
         InCommandBufferManager->SubmitCommandBuffer(1, &SemaphoreHandle);
     }
@@ -363,5 +562,7 @@ struct FAcquirePresentPair // NOLINT(cppcoreguidelines-special-member-functions)
     VulkanRHI::FSemaphore* ImageAcquiredSemaphore;
     VulkanRHI::FSemaphore* ImageRenderedSemaphore;
     uint32_t AcquiredImageIndex;
+    FSimplePipeline* Pipeline;
+    FSimpleFrameBuffers* FrameBuffers;
     const char* DebugName;
 };

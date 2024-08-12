@@ -11,8 +11,11 @@ public:
     void Destroy();
     const VkSwapchainKHR& GetHandle() const { return SwapChain; }
 
+    // Not defined in Unreal
+    
     uint32_t GetWidth() const { return InternalWidth; }
     uint32_t GetHeight() const { return InternalHeight; }
+    VkFormat GetFormat() const { return ImageFormat; }
     
 private:
     VkSwapchainKHR SwapChain;
