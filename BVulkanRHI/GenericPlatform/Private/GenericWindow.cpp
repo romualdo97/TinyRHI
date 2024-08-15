@@ -27,16 +27,16 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
         // PostQuitMessage(0);
         return 0;
 
-    case WM_PAINT:
-        {
-            PAINTSTRUCT ps;
-            const HDC hdc = BeginPaint(hwnd, &ps);
-            
-            // All painting occurs here, between BeginPaint and EndPaint.
-            FillRect(hdc, &ps.rcPaint, (HBRUSH) (COLOR_WINDOW+1));
-            
-            EndPaint(hwnd, &ps);
-        }
+    // case WM_PAINT:
+    //     {
+    //         PAINTSTRUCT ps;
+    //         const HDC hdc = BeginPaint(hwnd, &ps);
+    //         
+    //         // All painting occurs here, between BeginPaint and EndPaint.
+    //         FillRect(hdc, &ps.rcPaint, (HBRUSH) (COLOR_WINDOW+1));
+    //         
+    //         EndPaint(hwnd, &ps);
+    //     }
 
     case WM_LBUTTONDOWN:
         std::cout << "Left click\n";
@@ -115,7 +115,7 @@ void FGenericWindow::Initialize()
     // https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles
     uint32_t WindowStyle = WS_SYSMENU | WS_CAPTION;
     WindowStyle |= WS_MINIMIZEBOX;
-    // WindowStyle |= WS_MAXIMIZEBOX;
+    WindowStyle |= WS_MAXIMIZEBOX;
     
     // if (bool bHasOSWindowBorder = false)
     // {
@@ -147,8 +147,8 @@ void FGenericWindow::Initialize()
     HWnd = CreateWindowEx(
         0,                              // Optional window styles.
         GAppWindowClass,                // Window class
-        L"Learn to Program Windows",    // Window text
-        WindowStyle,                  // Window style
+        L"Learn to Vulkan",             // Window text
+        WindowStyle,                    // Window style
 
         // Size and position
         CW_USEDEFAULT, CW_USEDEFAULT,

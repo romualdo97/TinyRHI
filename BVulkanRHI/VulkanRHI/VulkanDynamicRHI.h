@@ -4,6 +4,7 @@
 
 #include "VulkanThirdParty.h"
 
+class FVulkanViewport;
 class FVulkanSwapChain;
 class FVulkanCommandBufferManager;
 class FVulkanDevice;
@@ -13,11 +14,13 @@ class FVulkanDynamicRHI /* : public IVulkanDynamicRHI */ // NOLINT(cppcoreguidel
 {
 public:
     // Used for debug, these are not present in unreal
-    static FVulkanDynamicRHI* CreateDynamicRHI(); // this is in reality at FVulkanDynamicRHIModule::CreateRHI, not copying as I'm only implementing vulkan for the moment
+    static bool LoadDynamicRHI(); // this is in reality at FVulkanDynamicRHIModule::CreateRHI, not copying as I'm only implementing vulkan for the moment
     static void SetWindowHandle(void*); // Hack to allow RHI see the operating system handle for a window (Hwnd in Win32)
     static void* GetWindowHandle();
     void DoExperimentsSetup();
     void DoExperimentsTick();
+
+    static FVulkanDynamicRHI& Get();
     
     /** Initialization constructor. */
     FVulkanDynamicRHI();
@@ -25,12 +28,19 @@ public:
     /** Destructor */
     ~FVulkanDynamicRHI();
 
-    void Init();
+    // void Init(); // FDynamicRHI interface, ignore Init for now
     void Shutdown();
+
+    void InitInstance();
 
     std::vector<const char*> SetupInstanceLayers();
     
     uint32_t GetApiVersion() const { return ApiVersion; }
+
+    // start IVulkanDynamicRHI interface
+    FVulkanViewport* RHICreateViewport(void* WindowHandle, uint32_t SizeX, uint32_t SizeY, bool bIsFullscreen, VkFormat PreferredPixelFormat);
+    void RHIResizeViewport(FVulkanViewport* Viewport, uint32_t SizeX, uint32_t SizeY, bool bIsFullscreen);
+    // end IVulkanDynamicRHI interface
     
 protected:
     void CreateInstance();
@@ -42,6 +52,9 @@ protected:
     std::vector<const char*> InstanceLayers;
 
     FVulkanDevice* Device;
-    FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
-    FVulkanSwapChain* SwapChain; // Unreal does this in a Viewport object
+
+    /** A list of all viewport RHIs that have been created. */
+    std::vector<FVulkanViewport*> Viewports;
+    
+    friend class FVulkanViewport;
 };

@@ -39,10 +39,10 @@ static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutE
 static void RemoveUnsupportedDeviceExtensions(const FVulkanDevice* Device, std::vector<const char*>& InOutExtensions)
 {
     uint32_t PropertyCount;
-    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetGpu(), nullptr, &PropertyCount, nullptr);
+    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, nullptr);
 
     std::vector<VkExtensionProperties> ExtensionProperties{ PropertyCount };
-    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetGpu(), nullptr, &PropertyCount, ExtensionProperties.data());
+    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, ExtensionProperties.data());
 
     // Remove unsupported extensions
     for (uint32_t Index = 0; Index < InOutExtensions.size(); ++Index)

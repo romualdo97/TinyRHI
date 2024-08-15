@@ -3,11 +3,9 @@
 
 #include "../VulkanDynamicRHI.h"
 #include "VulkanCommandsDirect.h"
-#include "VulkanCommandBuffer.h"
 #include "VulkanDevice.h"
 #include "VulkanExtensions.h"
 #include "VulkanQueue.h"
-#include "VulkanSwapChain.h"
 #include "Utils/HostTimer.h"
 #include "Utils/SimpleFrameManager.h"
 
@@ -16,8 +14,14 @@
 #include <string>
 #include <vector>
 
+#include "VulkanViewport.h"
+
+// Experiments
 static void* GOsWindowHandle = nullptr;
-FSimpleFrameManager* GMySimpleFrameManager;
+static FVulkanViewport* GViewport = nullptr;
+static FVulkanDynamicRHI* GDynamicRHI = nullptr;
+
+static bool GIsRHIInitialized = false;
 
 static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
 {
@@ -84,14 +88,21 @@ static VkPhysicalDevice SelectPhysicalDevice(VkInstance InInstance)
     return VK_NULL_HANDLE;
 }
 
-FVulkanDynamicRHI* FVulkanDynamicRHI::CreateDynamicRHI()
+bool FVulkanDynamicRHI::LoadDynamicRHI()
 {
+    // Unreal handles this a little bit different
+    if (GDynamicRHI)
+    {
+        return true;
+    }
+    
     if (FVulkanPlatform::IsSupported() && FVulkanPlatform::LoadVulkanLibrary())
     {
-        return new FVulkanDynamicRHI;
+        GDynamicRHI = new FVulkanDynamicRHI;
+        return true;
     }
 
-    return nullptr;
+    return false;
 }
 
 void FVulkanDynamicRHI::SetWindowHandle(void* NativeWindowHandle)
@@ -104,12 +115,15 @@ void* FVulkanDynamicRHI::GetWindowHandle()
     return GOsWindowHandle;
 }
 
+FVulkanDynamicRHI& FVulkanDynamicRHI::Get()
+{
+    return *GDynamicRHI;
+}
+
 FVulkanDynamicRHI::FVulkanDynamicRHI()
     : ApiVersion(VK_MAKE_VERSION(1, 3, 0)) // Unreal creates an abstraction around "Features Level" e.g. SM5, SM6, etc... see LoadDynamicRHIModule, SM seems to be a concept introduced by DirectX112
     , Instance(VK_NULL_HANDLE)
     , Device(nullptr)
-    , CommandBufferManager(nullptr)
-    , SwapChain(nullptr)
 {
     CreateInstance();
     SelectDevice();
@@ -181,92 +195,21 @@ void FVulkanDynamicRHI::SelectDevice()
     Device = new FVulkanDevice{this, PhysicalDevice};
 }
 
-void FVulkanDynamicRHI::Init()
+void FVulkanDynamicRHI::InitInstance()
 {
-    Device->InitGPU();
+    if (!GIsRHIInitialized)
+    {
+        Device->InitGPU();        
+    }
+
+    GIsRHIInitialized = true;
 }
 
 void FVulkanDynamicRHI::DoExperimentsSetup()
 {
+    
     // Create a swap chain and its surface
-    std::vector<VkImage> Images;
-    SwapChain = new FVulkanSwapChain{Instance, *Device, GetWindowHandle(), 300, 300, Images};
-
-    CommandBufferManager = new FVulkanCommandBufferManager{ Device, Device->GetGraphicsQueue() };
-    CommandBufferManager->Init();
-    
-    const FVulkanCmdBuffer* CommandBuffer = CommandBufferManager->GetCommandBuffer();
-    
-    for (const VkImage& Image : Images)
-    {
-        // Cmd: Transition image layout from presentation to transfer
-        constexpr VkImageSubresourceRange ImageSubresourceRange
-        {
-            VK_IMAGE_ASPECT_COLOR_BIT,
-            0, 1,
-            0, 1
-        };
-    
-        const VkImageMemoryBarrier BarrierFromPresentToClear
-        {
-            VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-            nullptr,
-            VK_ACCESS_MEMORY_READ_BIT,
-            VK_ACCESS_MEMORY_WRITE_BIT,
-            VK_IMAGE_LAYOUT_UNDEFINED,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            Device->GetPresentQueue()->GetFamilyIndex(),
-            Device->GetPresentQueue()->GetFamilyIndex(),
-            Image,
-            ImageSubresourceRange        
-        };
-        VulkanRHI::vkCmdPipelineBarrier(
-            CommandBuffer->GetHandle(),
-            VK_PIPELINE_STAGE_TRANSFER_BIT,
-            VK_PIPELINE_STAGE_TRANSFER_BIT,
-            0,
-            0,
-            nullptr,
-            0,
-            nullptr,
-            1,
-            &BarrierFromPresentToClear);
-            
-        // Cmd: Clear color
-        VkClearColorValue ClearColorValue = { { 1.0f, 0.67f, 0.5f, 0.0f } };
-        VulkanRHI::vkCmdClearColorImage(CommandBuffer->GetHandle(), Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &ClearColorValue, 1, &ImageSubresourceRange);
-    
-        // Cmd: Transition image layout from transfer to presentation
-        const VkImageMemoryBarrier BarrierFromClearToPresent
-        {
-            VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-            nullptr,
-            VK_ACCESS_MEMORY_WRITE_BIT,
-            VK_ACCESS_MEMORY_READ_BIT,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-            Device->GetPresentQueue()->GetFamilyIndex(),
-            Device->GetPresentQueue()->GetFamilyIndex(),
-            Image,
-            ImageSubresourceRange        
-        };
-        VulkanRHI::vkCmdPipelineBarrier(
-            CommandBuffer->GetHandle(),
-            VK_PIPELINE_STAGE_TRANSFER_BIT,
-            VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-            0,
-            0,
-            nullptr,
-            0,
-            nullptr,
-            1,
-            &BarrierFromClearToPresent);
-    
-    }
-
-    CommandBufferManager->SubmitCommandBuffer();
-
-    GMySimpleFrameManager = new FSimpleFrameManager{ Device, SwapChain, Images };
+    GViewport = new FVulkanViewport{ Device, GetWindowHandle(), 640, 480, false, VK_FORMAT_R8G8B8_UINT };
 }
 
 void FVulkanDynamicRHI::DoExperimentsTick()
@@ -279,14 +222,19 @@ void FVulkanDynamicRHI::DoExperimentsTick()
     RHI_LOG("FrameCount: %llu\n", FrameCount)
     FScopedTimer FrameTimer{ __FUNCTION__ };
 
-    GMySimpleFrameManager->DoAcquire();
-    GMySimpleFrameManager->DoSubmit(CommandBufferManager);
-    GMySimpleFrameManager->DoPresent();
-
-    {
-        FScopedTimer Timer{ __FUNCTION__, "WaitCommandBuffer()" };
-        CommandBufferManager->WaitForCmdBuffer(CommandBufferManager->GetCommandBuffer());
-    }
+    GViewport->Present(nullptr, nullptr, nullptr, false);
+    
+    // GMySimpleFrameManager->DoAcquire();
+    // GMySimpleFrameManager->DoSubmit(CommandBufferManager);
+    // GMySimpleFrameManager->DoPresent();
+    //
+    // {
+    //     FScopedTimer Timer{ __FUNCTION__, "WaitCommandBuffer()" };
+    //     if (CommandBufferManager->GetCommandBuffer()->IsSubmitted())
+    //     {
+    //         CommandBufferManager->WaitForCmdBuffer(CommandBufferManager->GetCommandBuffer());            
+    //     }
+    // }
 
     // {
     //     FScopedTimer Timer{ __FUNCTION__, "WaitForIdle()" };
@@ -305,16 +253,12 @@ void FVulkanDynamicRHI::Shutdown()
     
     Device->PrepareForDestroy();
 
-    delete GMySimpleFrameManager;
-    GMySimpleFrameManager = nullptr;
-    
-    SwapChain->Destroy();
-    
-    CommandBufferManager->RefreshFenceStatus(nullptr);
-    
-    delete CommandBufferManager;
-    CommandBufferManager = nullptr;
+    delete GViewport;
+    GViewport = nullptr;
 
     delete Device;
     Device = nullptr;
+
+    delete GDynamicRHI;
+    GDynamicRHI = nullptr;
 }

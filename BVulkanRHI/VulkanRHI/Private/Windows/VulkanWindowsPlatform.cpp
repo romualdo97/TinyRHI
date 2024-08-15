@@ -1,6 +1,8 @@
 #include "VulkanWindowsPlatform.h"
 #include <windows.h>
 #include <libloaderapi.h>
+
+#include "../VulkanCommandsDirect.h"
 #include "../Utils/Logs.h"
 
 static HMODULE GVulkanDLLModule;
@@ -124,3 +126,4 @@ void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instan
 
     RHI_LOG_ERROR("Failed to create Win32 Surface\n")
 }
+

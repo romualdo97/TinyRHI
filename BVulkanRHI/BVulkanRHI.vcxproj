@@ -183,6 +183,7 @@
     <ClCompile Include="VulkanRHI\Private\VulkanDynamicRHI.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanGenericPlatform.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanSwapChain.cpp" />
+    <ClCompile Include="VulkanRHI\Private\VulkanViewport.cpp" />
     <ClCompile Include="VulkanRHI\Private\Windows\VulkanWindowsPlatform.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -199,6 +200,7 @@
     <ClInclude Include="VulkanRHI\Private\VulkanGenericPlatform.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanLoader.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanSwapChain.h" />
+    <ClInclude Include="VulkanRHI\Private\VulkanViewport.h" />
     <ClInclude Include="VulkanRHI\Private\Windows\VulkanWindowsPlatform.h" />
     <ClInclude Include="VulkanRHI\RHIDefinitions.h" />
     <ClInclude Include="VulkanRHI\VulkanThirdParty.h" />

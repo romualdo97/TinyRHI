@@ -1,4 +1,6 @@
 #include "VulkanGenericPlatform.h"
+
+#include "VulkanCommandsDirect.h"
 #include "Utils/Logs.h"
 
 bool FVulkanGenericPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
@@ -32,4 +34,30 @@ void FVulkanGenericPlatform::ClearVulkanInstanceFunctions()
     ENUM_VK_ENTRYPOINTS_INSTANCE(CLEAR_VK_ENTRYPOINTS)
     // ENUM_VK_ENTRYPOINTS_OPTIONAL_INSTANCE(CLEAR_VK_ENTRYPOINTS);
 #undef CLEAR_VK_ENTRYPOINTS
+}
+
+VkResult FVulkanGenericPlatform::Present(
+    VkQueue Queue,
+    const VkPresentInfoKHR& PresentInfo)
+{
+    return VulkanRHI::vkQueuePresentKHR(Queue, &PresentInfo);
+}
+
+VkResult FVulkanGenericPlatform::CreateSwapchainKHR(
+    void* WindowHandle,
+    VkPhysicalDevice PhysicalDevice,
+    VkDevice Device,
+    const VkSwapchainCreateInfoKHR* CreateInfo,
+    const VkAllocationCallbacks* Allocator,
+    VkSwapchainKHR* Swapchain)
+{
+    return VulkanRHI::vkCreateSwapchainKHR(Device, CreateInfo, Allocator, Swapchain);
+}
+
+void FVulkanGenericPlatform::DestroySwapchainKHR(
+    VkDevice Device,
+    VkSwapchainKHR Swapchain,
+    const VkAllocationCallbacks* Allocator)
+{
+    VulkanRHI::vkDestroySwapchainKHR(Device, Swapchain, Allocator);
 }

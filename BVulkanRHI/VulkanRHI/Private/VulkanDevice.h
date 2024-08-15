@@ -80,14 +80,16 @@ public:
     void Destroy();
     void WaitUntilIdle();
     void SetupPresentQueue(VkSurfaceKHR Surface);
-    
-    VkPhysicalDevice GetGpu() const { return Gpu; }
+
+    VkPhysicalDevice GetPhysicalDevice() const { return Gpu; }
     VkDevice GetInstanceHandle() const { return Device; }
     FVulkanQueue* GetGraphicsQueue() const { return GfxQueue; }
     FVulkanQueue* GetPresentQueue() const { return PresentQueue; }
     VulkanRHI::FDeferredDeletionQueue2& GetDeferredDeletionQueue() { return DeferredDeletionQueue; }
     VulkanRHI::FFenceManager& GetFenceManager() { return FenceManager; }
-    
+
+    FVulkanCommandBufferManager* GetCommandBufferManager() const { return CommandBufferManager; }
+
 private:
     VkDevice Device;
     VkPhysicalDevice Gpu;
@@ -104,6 +106,8 @@ private:
     FVulkanPhysicalDeviceFeatures PhysicalDeviceFeatures;
     std::vector<VkQueueFamilyProperties> QueueFamilyProps;
     FVulkanDynamicRHI* RHI = nullptr;
+
+    FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
 
     friend class FVulkanDynamicRHI;
 };

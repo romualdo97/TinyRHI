@@ -6,6 +6,8 @@
 #include "Utils/Logs.h"
 #include <cassert>
 
+#include "VulkanCommandBuffer.h"
+
 static std::string QueueFamilyFlagsToString(const VkQueueFlags& QueueFlags)
 {
     std::string Out;
@@ -143,6 +145,7 @@ FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
     , GfxQueue(VK_NULL_HANDLE)
     , PresentQueue(VK_NULL_HANDLE)
     , PhysicalDeviceFeatures()
+    , CommandBufferManager(nullptr)
 {
     RHI = InRHI;
 
@@ -156,22 +159,24 @@ FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
 
     // Unreal uses VK_VERSION_PATCH instead of VK_API_VERSION_PATCH
     RHI_LOG("Creating logical device for %s\n"
-        "- API= %d.%d.%d (0x%x)\n"
-        "- DriverVersion= %d.%d.%d (0x%x)\n"
-        "- VendorId= %s (0x%x)\n"
-        "- DeviceID= 0x%x\n"
-        "- Type= %s\n"
-        "- GpuProps.limits.maxBoundDescriptorSets= %d\n"
-        "- GpuProps.limits.timestampComputeAndGraphics= %d\n",
-        GpuProps.deviceName,
-        VK_VERSION_MAJOR(GpuProps.apiVersion), VK_VERSION_MINOR(GpuProps.apiVersion), VK_API_VERSION_PATCH(GpuProps.apiVersion), GpuProps.apiVersion,
-        VK_VERSION_MAJOR(GpuProps.driverVersion), VK_VERSION_MINOR(GpuProps.driverVersion), VK_API_VERSION_PATCH(GpuProps.driverVersion), GpuProps.driverVersion,
-        ToString(VendorId), GpuProps.vendorID,
-        GpuProps.deviceID,
-        string_VkPhysicalDeviceType(GpuProps.deviceType),
-        GpuProps.limits.maxBoundDescriptorSets,
-        GpuProps.limits.timestampComputeAndGraphics)
-    
+            "- API= %d.%d.%d (0x%x)\n"
+            "- DriverVersion= %d.%d.%d (0x%x)\n"
+            "- VendorId= %s (0x%x)\n"
+            "- DeviceID= 0x%x\n"
+            "- Type= %s\n"
+            "- GpuProps.limits.maxBoundDescriptorSets= %d\n"
+            "- GpuProps.limits.timestampComputeAndGraphics= %d\n",
+            GpuProps.deviceName,
+            VK_VERSION_MAJOR(GpuProps.apiVersion), VK_VERSION_MINOR(GpuProps.apiVersion),
+            VK_API_VERSION_PATCH(GpuProps.apiVersion), GpuProps.apiVersion,
+            VK_VERSION_MAJOR(GpuProps.driverVersion), VK_VERSION_MINOR(GpuProps.driverVersion),
+            VK_API_VERSION_PATCH(GpuProps.driverVersion), GpuProps.driverVersion,
+            ToString(VendorId), GpuProps.vendorID,
+            GpuProps.deviceID,
+            string_VkPhysicalDeviceType(GpuProps.deviceType),
+            GpuProps.limits.maxBoundDescriptorSets,
+            GpuProps.limits.timestampComputeAndGraphics)
+
     // ensureMsgf(VendorId != EGpuVendorId::Unknown, TEXT("Unknown vendor ID 0x%x"), GpuProps.vendorID);
 }
 
@@ -215,6 +220,8 @@ void FVulkanDevice::InitGPU()
     FVulkanPlatform::InitDevice(this); // In unreal, does nothing for Windows
 
     FenceManager.Init(this);
+
+    CommandBufferManager = new FVulkanCommandBufferManager{ this, GetGraphicsQueue() };
 }
 
 void FVulkanDevice::CreateDevice()
@@ -302,9 +309,14 @@ void FVulkanDevice::Destroy()
     DeferredDeletionQueue.Clear();
     
     delete GfxQueue;
+    
+    CommandBufferManager->RefreshFenceStatus(nullptr);
+
+    delete CommandBufferManager;
+    CommandBufferManager = nullptr;
 
     FenceManager.Deinit();
-    
+
     VulkanRHI::vkDestroyDevice(Device, nullptr);
     Device = VK_NULL_HANDLE;
 }

@@ -10,18 +10,14 @@ int main(int argc, char* argv[])
     // Hack to Pass the native window handle to RHI
     FVulkanDynamicRHI::SetWindowHandle(Window.GetOSWindowHandle());
 
-    // Load vulkan library if available
-    FVulkanDynamicRHI* VulkanRHI = FVulkanDynamicRHI::CreateDynamicRHI();
-    if (!VulkanRHI)
+    // Load vulkan library if available, in unreal this also load the VulkanRHI module DLL
+    if (!FVulkanDynamicRHI::LoadDynamicRHI())
     {
         return 0;
     }
-    
-    // Initialize vulkan
-    VulkanRHI->Init();
 
     // Experiments not done post logical device init, just a place to put code
-    VulkanRHI->DoExperimentsSetup();
+    FVulkanDynamicRHI::Get().DoExperimentsSetup();
 
     // Show after the SwapChain images were cleared, otherwise you see a white window briefly before seeing the cleared images
     Window.Show();
@@ -32,7 +28,7 @@ int main(int argc, char* argv[])
         // Pump messages from operating system, including input
         FGenericApp::PumpMessages();
 
-        VulkanRHI->DoExperimentsTick();
+        FVulkanDynamicRHI::Get().DoExperimentsTick();
 
         // ++FrameCount;
         // if (FrameCount >= 1)
@@ -41,7 +37,6 @@ int main(int argc, char* argv[])
         // }
     }
 
-    VulkanRHI->Shutdown();
-    delete VulkanRHI;
+    FVulkanDynamicRHI::Get().Shutdown();
     return 0;
 }
