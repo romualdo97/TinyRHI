@@ -5,5 +5,5 @@ layout(location = 0) out vec4 OutColor;
 
 void main()
 {
-    OutColor = InVertextColor;
+    OutColor = vec4(InVertextColor, 1.0);
 }

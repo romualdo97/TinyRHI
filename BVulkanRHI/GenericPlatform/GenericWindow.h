@@ -23,6 +23,7 @@ class FGenericApp
 {
 public:
     static bool HasRequestedExit();
+    static bool IsMinimized();
     static void RequestExit();
     static void PumpMessages(); // Unreal does this in GenericApplication
 };

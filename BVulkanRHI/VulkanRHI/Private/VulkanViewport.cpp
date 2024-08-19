@@ -6,6 +6,107 @@
 #include "../VulkanDynamicRHI.h"
 #include "Utils/Logs.h"
 
+VkImageView CreateImageView(VkDevice Device, const VkImage& Image, VkFormat Format)
+{
+    constexpr VkImageSubresourceRange ImageSubresourceRange
+    {
+        VK_IMAGE_ASPECT_COLOR_BIT,
+        0, 1,
+        0, 1
+    };
+
+    const VkImageViewCreateInfo ImageViewCreateInfo
+    {
+        VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        nullptr,
+        0,
+        Image,
+        VK_IMAGE_VIEW_TYPE_2D,
+        Format,
+        { VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY , VK_COMPONENT_SWIZZLE_IDENTITY  },
+        ImageSubresourceRange
+    };
+
+    VkImageView ImageView;
+    if (VulkanRHI::vkCreateImageView(Device, &ImageViewCreateInfo, nullptr, &ImageView) != VK_SUCCESS)
+    {
+        RHI_LOG_ERROR("Failed to create image view")
+        assert(false);
+        return VK_NULL_HANDLE;
+    }
+
+    return ImageView;
+}
+
+/** Handle frame buffers for all swapchain images */
+class FSimpleViewportFrameBuffers // NOLINT(cppcoreguidelines-special-member-functions)
+{
+private:
+    FSimpleViewportFrameBuffers(FVulkanViewport* InViewport, VkRenderPass InRenderPass)
+        : Viewport(InViewport)
+    {
+        FScopedTimer Timer{ __FUNCTION__, "Creating Viewport Frame Buffer" };
+
+        // Create image views
+        for (const VkImageView& ImageView : Viewport->TextureViews)
+        {
+            VkFramebufferCreateInfo FrameBufferCreateInfo
+            {
+                VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+                nullptr,
+                0,
+                InRenderPass,
+                1, &ImageView,
+                Viewport->SizeX,
+                Viewport->SizeY,
+                1
+            };
+        
+            VkFramebuffer Framebuffer;
+            if (VulkanRHI::vkCreateFramebuffer(Viewport->Device->GetInstanceHandle(), &FrameBufferCreateInfo, nullptr, &Framebuffer) != VK_SUCCESS)
+            {
+                RHI_LOG_ERROR("Failed to create framebuffer")
+                assert(false);
+                return;
+            }
+        
+            FrameBuffers.push_back(Framebuffer);            
+        }
+    }
+    
+    ~FSimpleViewportFrameBuffers()
+    {
+        for (const auto& FrameBuffer : FrameBuffers)
+        {
+            VulkanRHI::vkDestroyFramebuffer(Viewport->Device->GetInstanceHandle(), FrameBuffer, nullptr);
+        }
+    }
+
+
+private:
+    FVulkanViewport* Viewport;
+    std::vector<VkFramebuffer> FrameBuffers;
+    friend class FVulkanViewport;
+};
+
+VkFramebuffer FVulkanViewport::AcquireCurrentFrameBuffer(VkRenderPass InRenderPass, VulkanRHI::FSemaphore*& OutAcquireImageSemaphore)
+{
+    OutAcquireImageSemaphore = nullptr;
+
+    if (!FrameBuffers)
+    {
+        FrameBuffers = new FSimpleViewportFrameBuffers{ this, InRenderPass };
+    }
+
+    if (TryAcquiringImageIndex())
+    {
+        OutAcquireImageSemaphore = AcquiredSemaphore;
+        return FrameBuffers->FrameBuffers[AcquiredImageIndex];
+    }
+
+    return VK_NULL_HANDLE;    
+}
+
 FVulkanViewport::FVulkanViewport(
     FVulkanDevice* InDevice,
     void* InWindowHandle,
@@ -14,6 +115,7 @@ FVulkanViewport::FVulkanViewport(
     bool bInIsFullscreen,
     VkFormat InPreferredPixelFormat)
     : FDeviceChild(InDevice)
+    , FrameBuffers(nullptr)
     , SizeX(InSizeX)
     , SizeY(InSizeY)
     , bIsFullscreen(bInIsFullscreen)
@@ -58,6 +160,17 @@ FVulkanViewport::~FVulkanViewport()
             // Device->NotifyDeletedImage(BackBufferImages[Index], true);
             // BackBufferImages[Index] = VK_NULL_HANDLE;
         }
+
+        BackBufferImages.clear();
+
+        for (const VkImageView& ImageView : TextureViews)
+        {
+            VulkanRHI::vkDestroyImageView(Device->GetInstanceHandle(), ImageView, nullptr);
+        }
+        TextureViews.clear();
+
+        delete FrameBuffers;
+        FrameBuffers = nullptr;
         
         SwapChain->Destroy(nullptr);
         delete SwapChain;
@@ -79,30 +192,37 @@ FVulkanViewport::~FVulkanViewport()
 bool FVulkanViewport::Present(FVulkanCmdBuffer* CmdBuffer, FVulkanQueue* Queue, FVulkanQueue* PresentQueue, bool bLockToVsync)
 {
     // FPlatformAtomics::AtomicStore(&LockToVsync, bLockToVsync ? 1 : 0); // TODO: Multi-thread
-    bool bFailedToDelayAcquireBackbuffer = false;
+    // bool bFailedToDelayAcquireBackbuffer = false;
 
     // Transition back buffer to presentable and submit that command
     // check(CmdBuffer->IsOutsideRenderPass());
 
-    // Device->GetCommandBufferManager()->GetCommandBuffer()->End();
-    
+    CmdBuffer->End(); // End recording commands
+    assert(Device->GetCommandBufferManager()->GetCommandBuffer() == CmdBuffer); // Present() is submitting something else than the active command buffer
     if (SupportsStandardSwapchain())
     {
-        if (TryAcquiringImageIndex())
+        // Submit the recorded commands
+        VulkanRHI::FSemaphore* SignalSemaphore = AcquiredImageIndex >= 0 ? RenderingDoneSemaphores[AcquiredImageIndex] : nullptr;
+        VkSemaphore SignalSemaphoreHandle = SignalSemaphore->GetHandle();
+        Device->GetCommandBufferManager()->SubmitCommandBuffer(1, &SignalSemaphoreHandle);
+        
+        if (SwapChain->Present(Device->GetGraphicsQueue(), Device->GetPresentQueue(), SignalSemaphore) != FVulkanSwapChain::EStatus::Healthy)
         {
-            // Just acquire -> present no extra commands in between
-            SwapChain->Present(Device->GetGraphicsQueue(), Device->GetPresentQueue(), AcquiredSemaphore);
-            Device->WaitUntilIdle();
-        }
-        else
-        {
+            // If present fail, lets try to recreate
             RecreateSwapchain(WindowHandle);
+            // Device->WaitUntilIdle();
             return false;
         }
     }
 
     AcquiredImageIndex = -1;
     ++PresentCount;
+
+    // TODO: Handle multiple frames in flight
+    // Block the thread as we have only a single cmd buffer, and will start recording render commands
+    // using this same buffer, note that unreal here uses a secondary cmd buffer named UploadBuffer
+    Device->WaitUntilIdle();
+    Device->GetCommandBufferManager()->RefreshFenceStatus(nullptr);
 
     return true;
 }
@@ -140,6 +260,9 @@ void FVulkanViewport::CreateSwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo
         
         for (const VkImage& Image : BackBufferImages)
         {
+            // Create image views
+            TextureViews.push_back(CreateImageView(Device->GetInstanceHandle(), Image, PixelFormat));
+            
             // Cmd: Transition image layout from presentation to transfer
             constexpr VkImageSubresourceRange ImageSubresourceRange
             {
@@ -205,6 +328,12 @@ void FVulkanViewport::CreateSwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo
         }
 
         CommandBufferManager->SubmitCommandBuffer();
+
+        // TODO: Handle multiple frames in flight
+        // Block the thread as we have only a single cmd buffer, and will start recording render commands
+        // using this same buffer, note that unreal here uses a secondary cmd buffer named UploadBuffer
+        Device->WaitUntilIdle();
+        CommandBufferManager->RefreshFenceStatus(nullptr);
     }
 }
 
@@ -216,8 +345,20 @@ void FVulkanViewport::DestroySwapchain(FVulkanSwapChainRecreateInfo* RecreateInf
 
     // Unreal does extra stuff with frame buffers TODO: Study
 
+    // Simple framebuffer experiment, delete
+    delete FrameBuffers;
+    FrameBuffers = nullptr;
+
     if (SupportsStandardSwapchain())
     {
+        BackBufferImages.clear();
+
+        for (const VkImageView& ImageView : TextureViews)
+        {
+            VulkanRHI::vkDestroyImageView(Device->GetInstanceHandle(), ImageView, nullptr);
+        }
+        TextureViews.clear();
+
         // Every time a swapchain is re-created we release resource
         Device->GetDeferredDeletionQueue().ReleaseResources(true);
 

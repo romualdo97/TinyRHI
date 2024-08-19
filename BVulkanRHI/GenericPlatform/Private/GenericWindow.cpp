@@ -6,6 +6,7 @@
 constexpr wchar_t GAppWindowClass[] = L"UnrealWindow";
 static HINSTANCE GAppInstanceHandle;
 static bool GHasRequestedExit;
+static bool GbIsMinimized = false;
 
 static HINSTANCE GetAppInstanceHandle()
 {
@@ -26,6 +27,13 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
         FGenericApp::RequestExit();
         // PostQuitMessage(0);
         return 0;
+
+    // Sent to a window when the window is about to be hidden or shown.
+    case WM_SIZE:
+        {
+            GbIsMinimized = wParam == SIZE_MINIMIZED;
+            std::cout << "WasMinimized: " << GbIsMinimized << std::endl;
+        }       
 
     // case WM_PAINT:
     //     {
@@ -76,6 +84,11 @@ bool FGenericApp::HasRequestedExit()
     return GHasRequestedExit;
 }
 
+bool FGenericApp::IsMinimized()
+{
+    return GbIsMinimized;
+}
+
 void FGenericApp::RequestExit()
 {
     GHasRequestedExit = true;
@@ -87,7 +100,7 @@ void FGenericApp::PumpMessages()
     MSG Message;
 
     // Standard Windows message handling
-    while(PeekMessage(&Message, nullptr, 0, 0, PM_REMOVE))
+    while (PeekMessage(&Message, nullptr, 0, 0, PM_REMOVE))
     { 
         ::TranslateMessage(&Message);
         ::DispatchMessage(&Message); 

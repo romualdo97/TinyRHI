@@ -1,11 +1,14 @@
 #pragma once
 
 #include "VulkanMemory.h"
+#include "Utils/HostTimer.h"
 
+class FSimpleViewportFrameBuffers;
 class FVulkanQueue;
 class FVulkanCmdBuffer;
-struct FVulkanSwapChainRecreateInfo;
 class FVulkanSwapChain;
+struct FVulkanSwapChainRecreateInfo;
+
 /**
  * Manages swap chain, its images and re-creation (e.g. when windows resizes) 
  */
@@ -19,6 +22,19 @@ public:
 
     bool Present(FVulkanCmdBuffer* CmdBuffer, FVulkanQueue* Queue, FVulkanQueue* PresentQueue, bool bLockToVsync);
 
+    // FIntPoint GetSizeXY() const // Unreal does
+    uint32_t GetSizeX() const { return SizeX; }
+    uint32_t GetSizeY() const { return SizeY; }
+    VkFormat GetSwapchainImageFormat() const { return PixelFormat; }
+
+    // Start of Simple frame buffer experiment
+public:
+    VkFramebuffer AcquireCurrentFrameBuffer(VkRenderPass InRenderPass, VulkanRHI::FSemaphore*& OutAcquireImageSemaphore);
+    friend class FSimpleViewportFrameBuffers;
+private:
+    FSimpleViewportFrameBuffers* FrameBuffers;
+    // End of simple frame buffer experiment
+    
 protected:
     void CreateSwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo);
     void DestroySwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo);
@@ -48,6 +64,7 @@ private:
     // TArray<VkImage, TInlineAllocator<NUM_BUFFERS*2>> BackBufferImages;
 
     std::vector<VkImage> BackBufferImages;
+    std::vector<VkImageView> TextureViews;
     std::vector<VulkanRHI::FSemaphore*> RenderingDoneSemaphores;
 
     friend class FVulkanDynamicRHI;

@@ -60,8 +60,7 @@ FVulkanSwapChain::FVulkanSwapChain(
     assert(SurfaceFormatsCount);
 
     std::vector<VkSurfaceFormatKHR> SurfaceFormats{ SurfaceFormatsCount };
-    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalDevice(), Surface, &SurfaceFormatsCount,
-                                                    SurfaceFormats.data());
+    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalDevice(), Surface, &SurfaceFormatsCount, SurfaceFormats.data());
 
     // - Available presentation modes (Unreal does this step after checking FVulkanPlatform::SupportsQuerySurfaceProperties(), which returns true for all platforms)
     uint32_t PresentModeCount;
@@ -75,7 +74,21 @@ FVulkanSwapChain::FVulkanSwapChain(
     InDevice.SetupPresentQueue(Surface);
 
     // Now select a format, we select first one, unreal allows selecting others using CVar r.HDR.Display.OutputDevice + other settings
-    const VkSurfaceFormatKHR RequestedFormat = SurfaceFormats[0];
+    VkSurfaceFormatKHR RequestedFormat;
+    bool bFoundPreferredFormat = false;
+    for (const VkSurfaceFormatKHR& SurfaceFormat : SurfaceFormats)
+    {
+        if (SurfaceFormat.format == InOutPixelFormat)
+        {
+            RequestedFormat = SurfaceFormat;
+            bFoundPreferredFormat = true;
+        }
+    }
+
+    if (!bFoundPreferredFormat)
+    {
+        RequestedFormat = SurfaceFormats[0];        
+    }
 
     // Select a present mode
     VkPresentModeKHR RequestedPresentMode = VK_PRESENT_MODE_FIFO_KHR; // This one is always defined as per spec
@@ -113,7 +126,7 @@ FVulkanSwapChain::FVulkanSwapChain(
         // In this example we define additional “transfer destination” usage which is required for image clear operation.
         RequestedImageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
-
+   
     const VkSwapchainCreateInfoKHR SwapChainCreateInfo
     {
         VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,

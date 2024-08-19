@@ -18,7 +18,7 @@
 
 // Experiments
 static void* GOsWindowHandle = nullptr;
-static FVulkanViewport* GViewport = nullptr;
+static FSimpleFrameManager* GFrameManager = nullptr;
 static FVulkanDynamicRHI* GDynamicRHI = nullptr;
 
 static bool GIsRHIInitialized = false;
@@ -207,39 +207,17 @@ void FVulkanDynamicRHI::InitInstance()
 
 void FVulkanDynamicRHI::DoExperimentsSetup()
 {
-    
     // Create a swap chain and its surface
-    GViewport = new FVulkanViewport{ Device, GetWindowHandle(), 640, 480, false, VK_FORMAT_R8G8B8_UINT };
+    GFrameManager = new FSimpleFrameManager{ Device, GetWindowHandle(), VK_FORMAT_R8G8B8A8_SRGB, "Frame Manager" };
 }
 
 void FVulkanDynamicRHI::DoExperimentsTick()
 {
-    // https://www.reddit.com/r/vulkan/comments/m94m9r/how_do_i_avoid_reacquiring_the_image_im_already/
-    // Investigate more between Acquire and Present synchronizations
-    // (See the google doc for a very detailed study)
-
     static uint64_t FrameCount = 1;
     RHI_LOG("FrameCount: %llu\n", FrameCount)
     FScopedTimer FrameTimer{ __FUNCTION__ };
 
-    GViewport->Present(nullptr, nullptr, nullptr, false);
-    
-    // GMySimpleFrameManager->DoAcquire();
-    // GMySimpleFrameManager->DoSubmit(CommandBufferManager);
-    // GMySimpleFrameManager->DoPresent();
-    //
-    // {
-    //     FScopedTimer Timer{ __FUNCTION__, "WaitCommandBuffer()" };
-    //     if (CommandBufferManager->GetCommandBuffer()->IsSubmitted())
-    //     {
-    //         CommandBufferManager->WaitForCmdBuffer(CommandBufferManager->GetCommandBuffer());            
-    //     }
-    // }
-
-    // {
-    //     FScopedTimer Timer{ __FUNCTION__, "WaitForIdle()" };
-    //     Device->WaitUntilIdle();
-    // }
+    GFrameManager->TickFrame();
     
     ++FrameCount;
 }
@@ -253,8 +231,8 @@ void FVulkanDynamicRHI::Shutdown()
     
     Device->PrepareForDestroy();
 
-    delete GViewport;
-    GViewport = nullptr;
+    delete GFrameManager;
+    GFrameManager = nullptr;
 
     delete Device;
     Device = nullptr;

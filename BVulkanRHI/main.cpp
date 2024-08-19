@@ -22,19 +22,19 @@ int main(int argc, char* argv[])
     // Show after the SwapChain images were cleared, otherwise you see a white window briefly before seeing the cleared images
     Window.Show();
 
-    // uint32_t FrameCount = 0;
     while (!FGenericApp::HasRequestedExit())
     {
         // Pump messages from operating system, including input
         FGenericApp::PumpMessages();
 
-        FVulkanDynamicRHI::Get().DoExperimentsTick();
+        // Skip render if windows was minimized or we requested to exit
+        if (FGenericApp::IsMinimized() || FGenericApp::HasRequestedExit())
+        {
+            continue;
+        }
 
-        // ++FrameCount;
-        // if (FrameCount >= 1)
-        // {
-        //     FGenericApp::RequestExit();
-        // }
+        // Render frame
+        FVulkanDynamicRHI::Get().DoExperimentsTick();
     }
 
     FVulkanDynamicRHI::Get().Shutdown();
