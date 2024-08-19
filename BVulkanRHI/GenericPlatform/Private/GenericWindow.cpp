@@ -8,6 +8,8 @@ static HINSTANCE GAppInstanceHandle;
 static bool GHasRequestedExit;
 static bool GbIsMinimized = false;
 
+void (*OnWindowSizeChangedCallback)(int32_t Width, int32_t Height, bool bIsMinimizing);
+
 static HINSTANCE GetAppInstanceHandle()
 {
     if (!GAppInstanceHandle)
@@ -31,7 +33,13 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
     // Sent to a window when the window is about to be hidden or shown.
     case WM_SIZE:
         {
+            const int32_t NewWidth = LOWORD(lParam);
+            const int32_t NewHeight = HIWORD(lParam);
             GbIsMinimized = wParam == SIZE_MINIMIZED;
+            if (OnWindowSizeChangedCallback != nullptr)
+            {
+                OnWindowSizeChangedCallback(NewWidth, NewHeight, GbIsMinimized);
+            }
             std::cout << "WasMinimized: " << GbIsMinimized << std::endl;
         }       
 
@@ -77,6 +85,11 @@ static bool WindowsApplication_RegisterWindowsClass()
     }
 
     return true;
+}
+
+void FGenericApp::SetWindowSizeChangedCallback(void(*Callback)(int32_t, int32_t, bool))
+{
+    OnWindowSizeChangedCallback = Callback;
 }
 
 bool FGenericApp::HasRequestedExit()

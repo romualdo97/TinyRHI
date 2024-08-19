@@ -428,5 +428,12 @@ FVulkanViewport* FVulkanDynamicRHI::RHICreateViewport(
 void FVulkanDynamicRHI::RHIResizeViewport(FVulkanViewport* Viewport, uint32_t SizeX, uint32_t SizeY, bool bIsFullscreen)
 {
     // check(IsInGameThread());
-    Viewport->Resize(SizeX, SizeY, bIsFullscreen, VK_FORMAT_R8G8B8_UINT);
+
+    Viewport = Viewports[0];
+    assert(Viewport);
+    if (Viewport->GetSizeX() != SizeX || Viewport->GetSizeY() != SizeY)
+    {
+        // TODO: Don't hardcore the preferred format, make sure that render pass is recreated to this format
+        Viewport->Resize(SizeX, SizeY, bIsFullscreen, VK_FORMAT_R8G8B8A8_SRGB);
+    }
 }

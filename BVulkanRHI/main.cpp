@@ -1,12 +1,17 @@
 #include "VulkanRHI/VulkanDynamicRHI.h"
 #include "GenericPlatform/GenericWindow.h"
 
+void HandleWindowSizeChanged(int32_t NewWidth, int32_t NewHeight, bool bIsMinimizing);
+
 int main(int argc, char* argv[])
 {
     // Create a Win32 window
     FGenericWindow Window;
     Window.Initialize();
 
+    // React to window re-size
+    FGenericApp::SetWindowSizeChangedCallback(HandleWindowSizeChanged);
+    
     // Hack to Pass the native window handle to RHI
     FVulkanDynamicRHI::SetWindowHandle(Window.GetOSWindowHandle());
 
@@ -38,5 +43,14 @@ int main(int argc, char* argv[])
     }
 
     FVulkanDynamicRHI::Get().Shutdown();
+    FGenericApp::SetWindowSizeChangedCallback(nullptr);
     return 0;
+}
+
+void HandleWindowSizeChanged(int32_t NewWidth, int32_t NewHeight, bool bIsMinimizing)
+{
+    if (!bIsMinimizing)
+    {
+        FVulkanDynamicRHI::Get().RHIResizeViewport(nullptr, static_cast<uint32_t>(NewWidth), static_cast<uint32_t>(NewHeight), false);        
+    }
 }

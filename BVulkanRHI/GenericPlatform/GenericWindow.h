@@ -26,6 +26,8 @@ public:
     static bool IsMinimized();
     static void RequestExit();
     static void PumpMessages(); // Unreal does this in GenericApplication
+
+    static void SetWindowSizeChangedCallback(void(*Callback)(int32_t, int32_t, bool));
 };
 
 /** Handles creating of a windows, it should be a base class from which specific platform implements, for now it only handles Windows */
