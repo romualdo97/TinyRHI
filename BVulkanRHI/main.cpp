@@ -11,7 +11,7 @@ int main(int argc, char* argv[])
 
     // React to window re-size
     FGenericApp::SetWindowSizeChangedCallback(HandleWindowSizeChanged);
-    
+
     // Hack to Pass the native window handle to RHI
     FVulkanDynamicRHI::SetWindowHandle(Window.GetOSWindowHandle());
 

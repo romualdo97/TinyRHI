@@ -82,7 +82,6 @@ private:
         }
     }
 
-
 private:
     FVulkanViewport* Viewport;
     std::vector<VkFramebuffer> FrameBuffers;

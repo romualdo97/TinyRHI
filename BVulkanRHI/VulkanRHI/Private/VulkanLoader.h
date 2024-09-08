@@ -23,6 +23,7 @@
     EnumMacro(PFN_vkGetPhysicalDeviceFeatures, vkGetPhysicalDeviceFeatures) \
     EnumMacro(PFN_vkGetPhysicalDeviceProperties, vkGetPhysicalDeviceProperties) \
     EnumMacro(PFN_vkGetPhysicalDeviceQueueFamilyProperties, vkGetPhysicalDeviceQueueFamilyProperties) \
+    EnumMacro(PFN_vkGetPhysicalDeviceMemoryProperties, vkGetPhysicalDeviceMemoryProperties) \
     EnumMacro(PFN_vkGetPhysicalDeviceProperties2, vkGetPhysicalDeviceProperties2) \
     EnumMacro(PFN_vkGetPhysicalDeviceFeatures2, vkGetPhysicalDeviceFeatures2) \
     EnumMacro(PFN_vkCreateDevice, vkCreateDevice) \
@@ -31,6 +32,15 @@
     EnumMacro(PFN_vkGetDeviceQueue, vkGetDeviceQueue) \
     EnumMacro(PFN_vkQueueSubmit, vkQueueSubmit) \
     EnumMacro(PFN_vkDeviceWaitIdle, vkDeviceWaitIdle) \
+    EnumMacro(PFN_vkAllocateMemory, vkAllocateMemory) \
+    EnumMacro(PFN_vkFreeMemory, vkFreeMemory) \
+    EnumMacro(PFN_vkMapMemory, vkMapMemory) \
+    EnumMacro(PFN_vkUnmapMemory, vkUnmapMemory) \
+    EnumMacro(PFN_vkFlushMappedMemoryRanges, vkFlushMappedMemoryRanges) \
+    EnumMacro(PFN_vkInvalidateMappedMemoryRanges, vkInvalidateMappedMemoryRanges) \
+    EnumMacro(PFN_vkGetDeviceMemoryCommitment, vkGetDeviceMemoryCommitment) \
+    EnumMacro(PFN_vkBindBufferMemory, vkBindBufferMemory) \
+    EnumMacro(PFN_vkBindImageMemory, vkBindImageMemory) \
     EnumMacro(PFN_vkCreateSwapchainKHR, vkCreateSwapchainKHR) \
     EnumMacro(PFN_vkDestroySwapchainKHR, vkDestroySwapchainKHR) \
     EnumMacro(PFN_vkGetSwapchainImagesKHR, vkGetSwapchainImagesKHR) \
@@ -85,7 +95,13 @@
     EnumMacro(PFN_vkCmdBindPipeline, vkCmdBindPipeline) \
     EnumMacro(PFN_vkCmdSetViewport, vkCmdSetViewport) \
     EnumMacro(PFN_vkCmdSetScissor, vkCmdSetScissor) \
+    EnumMacro(PFN_vkCmdBindVertexBuffers, vkCmdBindVertexBuffers) \
     EnumMacro(PFN_vkCmdDraw, vkCmdDraw) \
+    EnumMacro(PFN_vkGetBufferMemoryRequirements, vkGetBufferMemoryRequirements) \
+    EnumMacro(PFN_vkCreateBuffer, vkCreateBuffer) \
+    EnumMacro(PFN_vkDestroyBuffer, vkDestroyBuffer) \
+    EnumMacro(PFN_vkCreateBufferView, vkCreateBufferView) \
+    EnumMacro(PFN_vkDestroyBufferView, vkDestroyBufferView) \
     EnumMacro(PFN_vkCreateImageView, vkCreateImageView) \
     EnumMacro(PFN_vkDestroyImageView, vkDestroyImageView)
 

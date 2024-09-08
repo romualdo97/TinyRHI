@@ -6,6 +6,7 @@
 #include "Logs.h"
 #include <fstream>
 
+#include "SimpleBuffers.h"
 #include "../VulkanViewport.h"
 
 struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
@@ -138,8 +139,10 @@ public:
             VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
             nullptr,
             0,
-            0, nullptr,
-            0, nullptr
+            1,
+            &FVertex::GetBindingDescription(),
+            static_cast<uint32_t>(FVertex::GetAttributeDescriptions().size()),
+            FVertex::GetAttributeDescriptions().data()
         };
 
         // Input assembly
@@ -336,8 +339,28 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         : Device(InDevice)
         , Viewport(new FVulkanViewport{InDevice, WindowHandle, 640, 480, false, InFormat})
         , Pipeline(new FSimplePipeline{ Device, Viewport->GetSwapchainImageFormat() })
+        , VertexBuffer(nullptr)
         , DebugName(InDebugName)
-    {}
+    {
+        VertexBuffer = new FSimpleVertexBuffer
+        {
+            Device,
+            /*InVertices:*/ { 
+                /*Vertex:*/{
+                    /*Position:*/{ 0.0f, -0.5f },
+                    /*Color:*/{ 1.0f, 0.0f, 0.0f }
+                },
+                /*Vertex:*/{
+                    /*Position:*/{ 0.5f, 0.5f },
+                    /*Color:*/{ 0.0f, 1.0f, 1.0f }
+                },
+                /*Vertex:*/{
+                    /*Position:*/{ -0.5f, 0.5f },
+                    /*Color:*/{ 0.0f, 0.0f, 1.0f }
+                }
+            }
+        };        
+    }
 
     ~FSimpleFrameManager()
     {
@@ -346,6 +369,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
 
         delete Pipeline;
         Pipeline = nullptr;
+
+        delete VertexBuffer;
+        VertexBuffer = nullptr;
     }
 
     void TickFrame() const
@@ -408,8 +434,11 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         };
         VulkanRHI::vkCmdSetScissor(CommandBufferHandle, 0, 1, &ScissorRect);
 
+        // Bind vertex buffer
+        VulkanRHI::vkCmdBindVertexBuffers(CommandBufferHandle, 0, 1, &VertexBuffer->GetBuffer(), &VertexBuffer->GetBufferOffset());
+
         // Draw a triangle!!!
-        VulkanRHI::vkCmdDraw(CommandBufferHandle, 3, 1, 0, 0);
+        VulkanRHI::vkCmdDraw(CommandBufferHandle, VertexBuffer->TotalVertices(), 1, 0, 0);
 
         // End render pass
         VulkanRHI::vkCmdEndRenderPass(CommandBufferHandle);
@@ -421,5 +450,6 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
     FVulkanDevice* Device;
     FVulkanViewport* Viewport;
     FSimplePipeline* Pipeline;
+    FSimpleVertexBuffer* VertexBuffer;
     const char* DebugName;
 };
