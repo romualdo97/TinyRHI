@@ -84,6 +84,7 @@ public:
     VkPhysicalDevice GetPhysicalDevice() const { return Gpu; }
     VkDevice GetInstanceHandle() const { return Device; }
     FVulkanQueue* GetGraphicsQueue() const { return GfxQueue; }
+    FVulkanQueue* GetTransferQueue() const { return TransferQueue; }
     FVulkanQueue* GetPresentQueue() const { return PresentQueue; }
     VulkanRHI::FDeferredDeletionQueue2& GetDeferredDeletionQueue() { return DeferredDeletionQueue; }
     VulkanRHI::FFenceManager& GetFenceManager() { return FenceManager; }
@@ -100,6 +101,7 @@ private:
     VulkanRHI::FFenceManager FenceManager;
     
     FVulkanQueue* GfxQueue;
+    FVulkanQueue* TransferQueue;
     FVulkanQueue* PresentQueue;
 
     EGpuVendorId VendorId = EGpuVendorId::NotQueried;
@@ -108,6 +110,7 @@ private:
     FVulkanDynamicRHI* RHI = nullptr;
 
     FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
+    FVulkanCommandBufferManager* TransferCommandBufferManager; // Unreal don't seems to use the transfer queue, why? not much improvements?
 
     friend class FVulkanDynamicRHI;
 };

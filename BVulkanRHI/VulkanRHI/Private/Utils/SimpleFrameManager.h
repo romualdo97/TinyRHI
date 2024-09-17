@@ -337,18 +337,21 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleFrameManager(FVulkanDevice* InDevice, void* WindowHandle, VkFormat InFormat, const char* InDebugName = nullptr)
         : Device(InDevice)
-        , Viewport(new FVulkanViewport{InDevice, WindowHandle, 640, 480, false, InFormat})
+        , Viewport(new FVulkanViewport{ InDevice, WindowHandle, 640, 480, false, InFormat })
         , Pipeline(new FSimplePipeline{ Device, Viewport->GetSwapchainImageFormat() })
-        , VertexBuffer(nullptr)
+        , Mesh(nullptr)
         , DebugName(InDebugName)
     {
-        VertexBuffer = new FSimpleVertexBuffer
-        {
-            Device,
+        Mesh = new FSimpleMesh{ Device };
+        Mesh->SetVertices(
             /*InVertices:*/ { 
                 /*Vertex:*/{
-                    /*Position:*/{ 0.0f, -0.5f },
+                    /*Position:*/{ -0.5f, -0.5f },
                     /*Color:*/{ 1.0f, 0.0f, 0.0f }
+                },
+                /*Vertex:*/{
+                    /*Position:*/{ 0.5f, -0.5f },
+                    /*Color:*/{ 0.0f, 1.0f, 1.0f }
                 },
                 /*Vertex:*/{
                     /*Position:*/{ 0.5f, 0.5f },
@@ -358,8 +361,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
                     /*Position:*/{ -0.5f, 0.5f },
                     /*Color:*/{ 0.0f, 0.0f, 1.0f }
                 }
-            }
-        };        
+            })
+            .SetIndices({ /* Triangle0: */ 0, 1, 2, /*Triangle1:*/ 2, 3, 0 })
+            .Create();
     }
 
     ~FSimpleFrameManager()
@@ -370,8 +374,8 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         delete Pipeline;
         Pipeline = nullptr;
 
-        delete VertexBuffer;
-        VertexBuffer = nullptr;
+        delete Mesh;
+        Mesh = nullptr;
     }
 
     void TickFrame() const
@@ -435,10 +439,11 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         VulkanRHI::vkCmdSetScissor(CommandBufferHandle, 0, 1, &ScissorRect);
 
         // Bind vertex buffer
-        VulkanRHI::vkCmdBindVertexBuffers(CommandBufferHandle, 0, 1, &VertexBuffer->GetBuffer(), &VertexBuffer->GetBufferOffset());
-
+        constexpr VkDeviceSize Offset = 0;
+        VulkanRHI::vkCmdBindVertexBuffers(CommandBufferHandle, 0, 1, &Mesh->GetBuffer(), &Offset);
+        
         // Draw a triangle!!!
-        VulkanRHI::vkCmdDraw(CommandBufferHandle, VertexBuffer->TotalVertices(), 1, 0, 0);
+        VulkanRHI::vkCmdDraw(CommandBufferHandle, 3, 1, 0, 0);
 
         // End render pass
         VulkanRHI::vkCmdEndRenderPass(CommandBufferHandle);
@@ -450,6 +455,6 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
     FVulkanDevice* Device;
     FVulkanViewport* Viewport;
     FSimplePipeline* Pipeline;
-    FSimpleVertexBuffer* VertexBuffer;
+    FSimpleMesh* Mesh;
     const char* DebugName;
 };

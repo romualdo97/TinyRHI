@@ -143,6 +143,7 @@ FVulkanDevice::FVulkanDevice(FVulkanDynamicRHI* InRHI, VkPhysicalDevice InGpu)
     , GpuProps()
     , DeferredDeletionQueue(this)
     , GfxQueue(VK_NULL_HANDLE)
+    , TransferQueue(VK_NULL_HANDLE)
     , PresentQueue(VK_NULL_HANDLE)
     , PhysicalDeviceFeatures()
     , CommandBufferManager(nullptr)
@@ -222,6 +223,7 @@ void FVulkanDevice::InitGPU()
     FenceManager.Init(this);
 
     CommandBufferManager = new FVulkanCommandBufferManager{ this, GetGraphicsQueue() };
+    TransferCommandBufferManager = new FVulkanCommandBufferManager{ this, GetTransferQueue() };
 }
 
 void FVulkanDevice::CreateDevice()
@@ -242,11 +244,11 @@ void FVulkanDevice::CreateDevice()
 
     std::vector<VkDeviceQueueCreateInfo> QueueFamilyInfos;
     int32_t GfxQueueFamilyIndex = -1;
-    int32_t FamilyIndex = -1;
+    int32_t TransferQueueFamilyIndex = -1;
     RHI_LOG("-- Found %llu Queue Families\n", QueueFamilyProps.size())
-    for (const VkQueueFamilyProperties& CurrentProps : QueueFamilyProps)
+    for (int32_t FamilyIndex = 0; FamilyIndex < static_cast<int32_t>(QueueFamilyProps.size()); ++FamilyIndex)
     {
-        ++FamilyIndex;
+        const VkQueueFamilyProperties& CurrentProps = QueueFamilyProps[FamilyIndex];
 
         bool bIsValidQueue = false;
         if ((CurrentProps.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT)
@@ -259,6 +261,15 @@ void FVulkanDevice::CreateDevice()
             else
             {
                 // UnrealTODO Support for multi-queue/choose the best queue!
+            }
+        }
+        
+        if ((CurrentProps.queueFlags & VK_QUEUE_TRANSFER_BIT) == VK_QUEUE_TRANSFER_BIT)
+        {
+            if (TransferQueueFamilyIndex == -1 && (CurrentProps.queueFlags & VK_QUEUE_GRAPHICS_BIT) != VK_QUEUE_GRAPHICS_BIT && (CurrentProps.queueFlags & VK_QUEUE_COMPUTE_BIT) != VK_QUEUE_COMPUTE_BIT)
+            {
+                TransferQueueFamilyIndex = FamilyIndex;
+                bIsValidQueue = true;
             }
         }
 
@@ -295,8 +306,16 @@ void FVulkanDevice::CreateDevice()
     }
 
     // Create Graphics Queue, here we submit command buffers for execution
-    RHI_LOG("-- Created Queue for Graphics, using Queue Family Index %d", GfxQueueFamilyIndex)
+    RHI_LOG("-- Created Queue for Graphics, using Queue Family Index %d\n", GfxQueueFamilyIndex)
     GfxQueue = new FVulkanQueue{this, static_cast<uint32_t>(GfxQueueFamilyIndex)}; // This cast is safe as we are operating with small numbers
+
+    if (TransferQueueFamilyIndex == -1)
+    {
+        // If we didn't find a dedicated Queue, use the default one
+        TransferQueueFamilyIndex = GfxQueueFamilyIndex;
+    }
+    RHI_LOG("-- Created Queue for Transfer, using Queue Family Index %d\n", TransferQueueFamilyIndex)
+    TransferQueue = new FVulkanQueue(this, static_cast<uint32_t>(TransferQueueFamilyIndex));
 }
 
 void FVulkanDevice::PrepareForDestroy()
@@ -314,6 +333,9 @@ void FVulkanDevice::Destroy()
 
     delete CommandBufferManager;
     CommandBufferManager = nullptr;
+
+    delete TransferCommandBufferManager;
+    TransferCommandBufferManager = nullptr;
 
     FenceManager.Deinit();
 

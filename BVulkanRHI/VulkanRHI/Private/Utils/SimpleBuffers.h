@@ -47,68 +47,102 @@ struct FVertex
     }
 };
 
-struct FSimpleVertexBuffer // NOLINT(cppcoreguidelines-special-member-functions)
+struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FSimpleVertexBuffer(FVulkanDevice* InDevice, std::vector<FVertex>&& InVertices)
+    FSimpleBuffer(FVulkanDevice* InDevice)
         : Device(InDevice)
-        , Vertices(std::move(InVertices))
         , Buffer(VK_NULL_HANDLE)
-        , BufferOffset(0)
-        , MemoryRequirements()
         , DeviceMemory(VK_NULL_HANDLE)
+    {}
+
+    FSimpleBuffer& SetDesiredAllocationSize(VkDeviceSize InSize)
     {
-        const VkBufferCreateInfo BufferCreateInfo
-        {
-            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-            nullptr,
-            0,
-            GetRequestedAllocationSize(),
-            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-            VK_SHARING_MODE_EXCLUSIVE, 0, nullptr
-        };
+        BuildParams.DesiredAllocationSize = InSize;
+        return *this;
+    }
 
-        if (VulkanRHI::vkCreateBuffer(Device->GetInstanceHandle(), &BufferCreateInfo, nullptr, &Buffer))
-        {
-            RHI_LOG_ERROR("[%hs] Failed to create Vertex Buffer", __FUNCTION__)
-            return;
-        }
+    FSimpleBuffer& SetUsage(VkBufferUsageFlags InUsage)
+    {
+        BuildParams.Usage = InUsage;
+        return *this;
+    }
 
-        // Get the memory requirements for the not yet allocated buffer
-        VulkanRHI::vkGetBufferMemoryRequirements(Device->GetInstanceHandle(), Buffer, &MemoryRequirements);
+    FSimpleBuffer& SetUsedByQueues(std::initializer_list<FVulkanQueue*> InQueues)
+    {
+        BuildParams.UsedByQueues = InQueues;
+        return *this;
+    }
 
-        // Allocate the buffer memory
+    FSimpleBuffer& SetDesiredMemoryProperties(VkMemoryPropertyFlags InProperties)
+    {
+        BuildParams.DesiredMemoryProperties = InProperties;
+        return *this;
+    }
+
+    void Create()
+    {
+        CreateBuffer();
         AllocateMemory();
-
-        // Make memory available to the host memory domain, such that they can be made available to the device memory domain
-        FlushVertices();
     }
 
     const VkBuffer& GetBuffer() const { return Buffer; }
-    const VkDeviceSize& GetBufferOffset() const { return BufferOffset; }
-    
-    uint32_t TotalVertices() const { return static_cast<uint32_t>(Vertices.size()); }
+    VkDeviceMemory GetDeviceMemory() const { return DeviceMemory; }
 
-    ~FSimpleVertexBuffer()
+    ~FSimpleBuffer()
     {
         VulkanRHI::vkDestroyBuffer(Device->GetInstanceHandle(), Buffer, nullptr);
         VulkanRHI::vkFreeMemory(Device->GetInstanceHandle(), DeviceMemory, nullptr);
     }
 
 private:
-
-    VkDeviceSize GetRequestedAllocationSize() const
+    void CreateBuffer()
     {
-        return sizeof(FVertex) * Vertices.size();
+        assert(!BuildParams.UsedByQueues.empty());
+
+        const VkSharingMode BufferSharingMode = BuildParams.UsedByQueues.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
+
+        uint32_t NumOfQueuesSharing = 0;
+        std::vector<uint32_t> QueuesSharing{};
+        if (BufferSharingMode == VK_SHARING_MODE_CONCURRENT)
+        {
+            NumOfQueuesSharing = static_cast<uint32_t>(BuildParams.UsedByQueues.size());
+            for (uint32_t i = 0; i < NumOfQueuesSharing; ++i)
+            {
+                QueuesSharing.emplace_back(BuildParams.UsedByQueues[i]->GetFamilyIndex());
+            }
+        }
+
+        const VkBufferCreateInfo BufferCreateInfo
+        {
+            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            nullptr,
+            0,
+            BuildParams.DesiredAllocationSize,
+            BuildParams.Usage,
+            BufferSharingMode,
+            NumOfQueuesSharing,
+            QueuesSharing.data()
+        };
+
+        if (VulkanRHI::vkCreateBuffer(Device->GetInstanceHandle(), &BufferCreateInfo, nullptr, &Buffer))
+        {
+            RHI_LOG_ERROR("[%hs] Failed to create Vertex Buffer", __FUNCTION__)
+            assert(false);
+        }
     }
 
     void AllocateMemory()
     {
+        // Get the memory requirements for the not yet allocated buffer
+        VkMemoryRequirements MemoryRequirements;
+        VulkanRHI::vkGetBufferMemoryRequirements(Device->GetInstanceHandle(), Buffer, &MemoryRequirements);
+
         const VkMemoryAllocateInfo AllocateInfo
         {
             VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
             nullptr,
             MemoryRequirements.size,
-            SelectMemoryTypeIndex(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+            SelectMemoryTypeIndex(MemoryRequirements, BuildParams.DesiredMemoryProperties)
         };
 
         if (VulkanRHI::vkAllocateMemory(Device->GetInstanceHandle(), &AllocateInfo, nullptr, &DeviceMemory) != VK_SUCCESS)
@@ -120,8 +154,8 @@ private:
 
         VulkanRHI::vkBindBufferMemory(Device->GetInstanceHandle(), Buffer, DeviceMemory, 0);
     }
-    
-    uint32_t SelectMemoryTypeIndex(const uint32_t DesiredMemoryProperties) const
+
+    uint32_t SelectMemoryTypeIndex(const VkMemoryRequirements& MemoryRequirements, const VkMemoryPropertyFlags DesiredMemoryProperties) const
     {
         // Query info about the available heaps of memory and the possible allocate-able types inside those heaps
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceMemoryProperties.html
@@ -154,15 +188,86 @@ private:
         return UINT32_MAX;
     }
 
-    void FlushVertices() const
+private:
+    struct FBuildParams
     {
-        // The allocation size originally requested when the buffer was created (not the one returned by vkGetBufferMemoryRequirements)
-        const VkDeviceSize RequestedAllocationSize = GetRequestedAllocationSize();
+        // VkBufferCreateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkBufferCreateInfo.html
+        VkDeviceSize DesiredAllocationSize{ 0 };
+        VkBufferUsageFlags Usage{ 0 };
+        std::vector<FVulkanQueue*> UsedByQueues{};
 
+        // VkMemoryAllocateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkMemoryAllocateInfo.html
+        VkMemoryPropertyFlags DesiredMemoryProperties{ 0 };
+    };
+
+    FBuildParams BuildParams;
+    FVulkanDevice* Device;
+    VkBuffer Buffer;
+    VkDeviceMemory DeviceMemory;
+};
+
+struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
+{
+    FSimpleMesh(FVulkanDevice* InDevice)
+        : Device(InDevice)
+        , StagingBuffer(new FSimpleBuffer{ Device })
+        , GpuBuffer(new FSimpleBuffer{ Device })
+    {}
+
+    FSimpleMesh& SetVertices(std::initializer_list<FVertex> InVertices)
+    {
+        Vertices = InVertices;
+        return *this;
+    }
+
+    FSimpleMesh& SetIndices(std::initializer_list<uint16_t> InIndices)
+    {
+        Indices = InIndices;
+        return *this;
+    }
+
+    void Create() const
+    {
+        assert(StagingBuffer);
+        assert(!Vertices.empty() && !Indices.empty());
+
+        // CPU accessible buffer
+        const VkDeviceSize DesiredAllocationSize = sizeof(FVertex) * Vertices.size() + sizeof(uint16_t) * Indices.size();
+        StagingBuffer->SetDesiredAllocationSize(DesiredAllocationSize)
+            .SetUsage(VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) // Store vertices and indices in the same buffer for cache
+            .SetUsedByQueues({ Device->GetGraphicsQueue(), Device->GetTransferQueue() })
+            .SetDesiredMemoryProperties(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+            .Create();
+
+        // Stores data in GPU memory for optimal access
+        GpuBuffer->SetDesiredAllocationSize(DesiredAllocationSize)
+            .SetUsage(VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)
+            .SetUsedByQueues({ Device->GetGraphicsQueue() })
+            .SetDesiredMemoryProperties(VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+            .Create();
+
+        // Move vertices and indices into I/O mapped memory
+        SetupStagingBuffer(DesiredAllocationSize);
+    }
+
+    const VkBuffer& GetBuffer() const { return StagingBuffer->GetBuffer(); }
+
+    ~FSimpleMesh()
+    {
+        delete StagingBuffer;
+        StagingBuffer = nullptr;
+
+        delete GpuBuffer;
+        GpuBuffer = nullptr;
+    }
+
+private:
+    void SetupStagingBuffer(const VkDeviceSize DesiredAllocationSize) const
+    {
         // HostMemory is a pointer to a void* variable in which a host-accessible pointer to the beginning of the mapped range
         // is returned. This pointer minus offset must be aligned to at least VkPhysicalDeviceLimits::minMemoryMapAlignment
         void* HostMemory = nullptr;
-        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), DeviceMemory, 0, RequestedAllocationSize, 0, &HostMemory) != VK_SUCCESS)
+        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), StagingBuffer->GetDeviceMemory(), 0, DesiredAllocationSize, 0, &HostMemory) != VK_SUCCESS)
         {
             RHI_LOG_ERROR("[%hs] Error mapping GPU and CPU memory", __FUNCTION__)
             assert(false);
@@ -187,18 +292,18 @@ private:
         // -- the GPU yet. The transfer of data to the GPU is an operation that happens in the
         // -- background and the specification simply tells us that it is guaranteed to be complete as
         // -- of the next call to vkQueueSubmit.
-        memcpy(HostMemory, Vertices.data(), RequestedAllocationSize);
+        memcpy(HostMemory, Vertices.data(), DesiredAllocationSize);
 
         // Unmap the memory now
-        VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), DeviceMemory);
+        VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), StagingBuffer->GetDeviceMemory());
     }
 
 private:
-
     FVulkanDevice* Device;
+    FSimpleBuffer* StagingBuffer; // CPU visible memory where we prepare data for transfer/upload into GPU
+    FSimpleBuffer* GpuBuffer; // Buffer in device memory so it's optimal for GPU
+
+    // Mesh data
     std::vector<FVertex> Vertices;
-    VkBuffer Buffer;
-    VkDeviceSize BufferOffset;
-    VkMemoryRequirements MemoryRequirements;
-    VkDeviceMemory DeviceMemory;
+    std::vector<uint16_t> Indices;
 };

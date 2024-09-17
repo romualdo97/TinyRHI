@@ -15,7 +15,7 @@ int main(int argc, char* argv[])
     // Hack to Pass the native window handle to RHI
     FVulkanDynamicRHI::SetWindowHandle(Window.GetOSWindowHandle());
 
-    // Load vulkan library if available, in unreal this also load the VulkanRHI module DLL
+    // Load vulkan library if available, in unreal this also loads the VulkanRHI module DLL
     if (!FVulkanDynamicRHI::LoadDynamicRHI())
     {
         return 0;
