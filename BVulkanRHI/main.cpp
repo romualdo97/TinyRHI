@@ -21,7 +21,7 @@ int main(int argc, char* argv[])
         return 0;
     }
 
-    // Experiments not done post logical device init, just a place to put code
+    // Experiments, just a place to put setup code
     FVulkanDynamicRHI::Get().DoExperimentsSetup();
 
     // Show after the SwapChain images were cleared, otherwise you see a white window briefly before seeing the cleared images
@@ -29,7 +29,7 @@ int main(int argc, char* argv[])
 
     while (!FGenericApp::HasRequestedExit())
     {
-        // Pump messages from operating system, including input
+        // Pump messages from operating system, including user input
         FGenericApp::PumpMessages();
 
         // Skip render if windows was minimized or we requested to exit
