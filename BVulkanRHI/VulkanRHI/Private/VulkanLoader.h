@@ -31,6 +31,7 @@
     EnumMacro(PFN_vkEnumerateDeviceExtensionProperties, vkEnumerateDeviceExtensionProperties) \
     EnumMacro(PFN_vkGetDeviceQueue, vkGetDeviceQueue) \
     EnumMacro(PFN_vkQueueSubmit, vkQueueSubmit) \
+    EnumMacro(PFN_vkQueueWaitIdle, vkQueueWaitIdle) \
     EnumMacro(PFN_vkDeviceWaitIdle, vkDeviceWaitIdle) \
     EnumMacro(PFN_vkAllocateMemory, vkAllocateMemory) \
     EnumMacro(PFN_vkFreeMemory, vkFreeMemory) \
@@ -95,8 +96,12 @@
     EnumMacro(PFN_vkCmdBindPipeline, vkCmdBindPipeline) \
     EnumMacro(PFN_vkCmdSetViewport, vkCmdSetViewport) \
     EnumMacro(PFN_vkCmdSetScissor, vkCmdSetScissor) \
+    EnumMacro(PFN_vkCmdBindIndexBuffer, vkCmdBindIndexBuffer) \
     EnumMacro(PFN_vkCmdBindVertexBuffers, vkCmdBindVertexBuffers) \
     EnumMacro(PFN_vkCmdDraw, vkCmdDraw) \
+    EnumMacro(PFN_vkCmdDrawIndexed, vkCmdDrawIndexed) \
+    EnumMacro(PFN_vkCmdCopyBuffer, vkCmdCopyBuffer) \
+    EnumMacro(PFN_vkCmdCopyImage, vkCmdCopyImage) \
     EnumMacro(PFN_vkGetBufferMemoryRequirements, vkGetBufferMemoryRequirements) \
     EnumMacro(PFN_vkCreateBuffer, vkCreateBuffer) \
     EnumMacro(PFN_vkDestroyBuffer, vkDestroyBuffer) \

@@ -90,7 +90,8 @@ public:
     VulkanRHI::FFenceManager& GetFenceManager() { return FenceManager; }
 
     FVulkanCommandBufferManager* GetCommandBufferManager() const { return CommandBufferManager; }
-
+    FVulkanCommandBufferManager* GetTransferCommandBufferManager() const { return TransferCommandBufferManager; }
+    
 private:
     VkDevice Device;
     VkPhysicalDevice Gpu;

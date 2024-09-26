@@ -107,7 +107,7 @@ public:
     ~FVulkanCommandBufferManager() = default;
 
     void Init() const;
-    
+
     void WaitForCmdBuffer(FVulkanCmdBuffer* CmdBuffer, uint64_t TimeInSecondsToWait = 10) const;
 
     // TODO: Mimic unreal here, they have an Upload and Active Commands buffer

@@ -363,7 +363,7 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
                 }
             })
             .SetIndices({ /* Triangle0: */ 0, 1, 2, /*Triangle1:*/ 2, 3, 0 })
-            .Create();
+            .Create(); // TODO: Multi-thread support
     }
 
     ~FSimpleFrameManager()
@@ -441,9 +441,13 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         // Bind vertex buffer
         constexpr VkDeviceSize Offset = 0;
         VulkanRHI::vkCmdBindVertexBuffers(CommandBufferHandle, 0, 1, &Mesh->GetBuffer(), &Offset);
-        
+
+        // Bind index buffer
+        VulkanRHI::vkCmdBindIndexBuffer(CommandBufferHandle, Mesh->GetBuffer(), Mesh->GetVertexBufferSize(), VK_INDEX_TYPE_UINT16);
+
         // Draw a triangle!!!
-        VulkanRHI::vkCmdDraw(CommandBufferHandle, 3, 1, 0, 0);
+        VulkanRHI::vkCmdDrawIndexed(CommandBufferHandle, 6, 1, 0, 0, 0);
+        // VulkanRHI::vkCmdDraw(CommandBufferHandle, 3, 1, 0, 0);
 
         // End render pass
         VulkanRHI::vkCmdEndRenderPass(CommandBufferHandle);

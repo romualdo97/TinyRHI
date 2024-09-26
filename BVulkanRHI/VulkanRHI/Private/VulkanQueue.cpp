@@ -23,7 +23,7 @@ void FVulkanQueue::Submit(FVulkanCmdBuffer* CmdBuffer, uint32_t NumSignalSemapho
 {
     assert(CmdBuffer->HasEnded());
 
-    VulkanRHI::FFence* Fence = CmdBuffer->Fence;
+    const VulkanRHI::FFence* Fence = CmdBuffer->Fence;
     assert(!Fence->IsSignaled());
 
     const VkCommandBuffer CmdBuffers[] = { CmdBuffer->GetHandle() };

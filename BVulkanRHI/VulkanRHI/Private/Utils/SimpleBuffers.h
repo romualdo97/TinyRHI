@@ -226,20 +226,20 @@ struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
         return *this;
     }
 
-    void Create() const
+    void Create()
     {
         assert(StagingBuffer);
         assert(!Vertices.empty() && !Indices.empty());
 
         // CPU accessible buffer
-        const VkDeviceSize DesiredAllocationSize = sizeof(FVertex) * Vertices.size() + sizeof(uint16_t) * Indices.size();
+        const VkDeviceSize DesiredAllocationSize = GetVertexBufferSize() + GetIndexBufferSize();
         StagingBuffer->SetDesiredAllocationSize(DesiredAllocationSize)
-            .SetUsage(VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) // Store vertices and indices in the same buffer for cache
+            .SetUsage(VK_BUFFER_USAGE_TRANSFER_SRC_BIT)
             .SetUsedByQueues({ Device->GetGraphicsQueue(), Device->GetTransferQueue() })
             .SetDesiredMemoryProperties(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
             .Create();
 
-        // Stores data in GPU memory for optimal access
+        // Stores data in GPU memory for optimal access and keep vertices and indices in the same buffer for cache friendly
         GpuBuffer->SetDesiredAllocationSize(DesiredAllocationSize)
             .SetUsage(VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT)
             .SetUsedByQueues({ Device->GetGraphicsQueue() })
@@ -247,10 +247,13 @@ struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
             .Create();
 
         // Move vertices and indices into I/O mapped memory
-        SetupStagingBuffer(DesiredAllocationSize);
+        UploadStagingBuffer(DesiredAllocationSize);
     }
 
-    const VkBuffer& GetBuffer() const { return StagingBuffer->GetBuffer(); }
+    uint64_t GetVertexBufferSize() const { return sizeof(FVertex) * Vertices.size(); }
+    uint64_t GetIndexBufferSize() const { return sizeof(uint16_t) * Indices.size(); }
+
+    const VkBuffer& GetBuffer() const { return GpuBuffer->GetBuffer(); }
 
     ~FSimpleMesh()
     {
@@ -262,8 +265,11 @@ struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
 private:
-    void SetupStagingBuffer(const VkDeviceSize DesiredAllocationSize) const
+    void UploadStagingBuffer(const VkDeviceSize DesiredAllocationSize)
     {
+        // Move vertices into host mappable memory
+        // =============================================================
+
         // HostMemory is a pointer to a void* variable in which a host-accessible pointer to the beginning of the mapped range
         // is returned. This pointer minus offset must be aligned to at least VkPhysicalDeviceLimits::minMemoryMapAlignment
         void* HostMemory = nullptr;
@@ -291,11 +297,43 @@ private:
         // -- aware of our writes to the buffer, but it doesn't mean that they are actually visible on
         // -- the GPU yet. The transfer of data to the GPU is an operation that happens in the
         // -- background and the specification simply tells us that it is guaranteed to be complete as
-        // -- of the next call to vkQueueSubmit.
-        memcpy(HostMemory, Vertices.data(), DesiredAllocationSize);
+        // -- of the next call to vkQueueSubmit
+        memcpy(HostMemory, Vertices.data(), GetVertexBufferSize());
+        memcpy(static_cast<FVertex*>(HostMemory) + Vertices.size(), Indices.data(), GetIndexBufferSize());
 
         // Unmap the memory now
         VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), StagingBuffer->GetDeviceMemory());
+
+        // Move from CPU to GPU
+        // =============================================================
+        
+        // Get the command buffer manager used for transfer operations
+        const FVulkanCommandBufferManager* TransferCmdBufferManager = Device->GetTransferCommandBufferManager();
+
+        // Begin recording
+        const FVulkanCmdBuffer* CmdBuffer = TransferCmdBufferManager->GetCommandBuffer();
+        TransferCmdBufferManager->Init();
+
+        // Transfer from host to device
+        const VkBufferCopy CopyRegion
+        {
+            0, // srcOffset
+            0, // dstOffset
+            DesiredAllocationSize
+        };
+        VulkanRHI::vkCmdCopyBuffer(CmdBuffer->GetHandle(), StagingBuffer->GetBuffer(), GpuBuffer->GetBuffer(), 1, &CopyRegion);
+
+        // End recording and submit command buffer into queue
+        TransferCmdBufferManager->SubmitCommandBuffer();
+
+        // Stall until transfer completed so it's safe to use the GPU buffer
+        VulkanRHI::vkQueueWaitIdle(Device->GetTransferQueue()->GetHandle());
+
+        // Cleanup
+        // =============================================================
+
+        delete StagingBuffer;
+        StagingBuffer = nullptr;
     }
 
 private:
