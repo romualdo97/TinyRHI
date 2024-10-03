@@ -96,6 +96,7 @@
     EnumMacro(PFN_vkCmdBindPipeline, vkCmdBindPipeline) \
     EnumMacro(PFN_vkCmdSetViewport, vkCmdSetViewport) \
     EnumMacro(PFN_vkCmdSetScissor, vkCmdSetScissor) \
+    EnumMacro(PFN_vkCmdBindDescriptorSets, vkCmdBindDescriptorSets) \
     EnumMacro(PFN_vkCmdBindIndexBuffer, vkCmdBindIndexBuffer) \
     EnumMacro(PFN_vkCmdBindVertexBuffers, vkCmdBindVertexBuffers) \
     EnumMacro(PFN_vkCmdDraw, vkCmdDraw) \

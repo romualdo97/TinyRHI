@@ -1,8 +1,7 @@
 #pragma once
 
-#include "../VulkanDevice.h"
-
 #include <array>
+#include "../VulkanDevice.h"
 
 struct FVertex
 {
@@ -47,12 +46,39 @@ struct FVertex
     }
 };
 
+struct FModelViewProjectionMatrices
+{
+    float Projection[16]
+    {
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+    };
+    float View[16]
+    {
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+    };
+    
+    float Model[16]
+    {
+        1, 0, 0, 0,
+        0, 0.5f, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+    };
+};
+
 struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleBuffer(FVulkanDevice* InDevice)
         : Device(InDevice)
         , Buffer(VK_NULL_HANDLE)
         , DeviceMemory(VK_NULL_HANDLE)
+        , HostMemory(nullptr)
     {}
 
     FSimpleBuffer& SetDesiredAllocationSize(VkDeviceSize InSize)
@@ -88,8 +114,49 @@ struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
     const VkBuffer& GetBuffer() const { return Buffer; }
     VkDeviceMemory GetDeviceMemory() const { return DeviceMemory; }
 
+    template<class Type = void*>
+    Type* MapMemory(uint64_t InDeviceMemoryOffset = 0)
+    {
+        if ((BuildParams.DesiredMemoryProperties & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
+        {
+            RHI_LOG_ERROR("[%hs] Cannot map memory because is not visible to host", __FUNCTION__)
+            return nullptr;
+        }
+        
+        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), DeviceMemory, InDeviceMemoryOffset, BuildParams.DesiredAllocationSize, 0, &HostMemory) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("[%hs] Error mapping GPU and CPU memory", __FUNCTION__)
+            return nullptr;
+        }
+
+        return static_cast<Type*>(HostMemory);
+    }
+
+    template<class Type>
+    void SetData(Type InData)
+    {
+        if (!HostMemory)
+        {
+            RHI_LOG_ERROR("[%hs] Memory is not mapped", __FUNCTION__)
+            return;
+        }
+
+        memcpy(HostMemory, &InData, sizeof(Type));
+    }
+
+    void UnmapMemory()
+    {
+        VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), DeviceMemory);
+        HostMemory = nullptr;
+    }
+    
     ~FSimpleBuffer()
     {
+        if (HostMemory)
+        {
+            UnmapMemory();
+        }
+
         VulkanRHI::vkDestroyBuffer(Device->GetInstanceHandle(), Buffer, nullptr);
         VulkanRHI::vkFreeMemory(Device->GetInstanceHandle(), DeviceMemory, nullptr);
     }
@@ -204,6 +271,7 @@ private:
     FVulkanDevice* Device;
     VkBuffer Buffer;
     VkDeviceMemory DeviceMemory;
+    void* HostMemory;
 };
 
 struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
@@ -272,13 +340,7 @@ private:
 
         // HostMemory is a pointer to a void* variable in which a host-accessible pointer to the beginning of the mapped range
         // is returned. This pointer minus offset must be aligned to at least VkPhysicalDeviceLimits::minMemoryMapAlignment
-        void* HostMemory = nullptr;
-        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), StagingBuffer->GetDeviceMemory(), 0, DesiredAllocationSize, 0, &HostMemory) != VK_SUCCESS)
-        {
-            RHI_LOG_ERROR("[%hs] Error mapping GPU and CPU memory", __FUNCTION__)
-            assert(false);
-            return;
-        }
+        void* HostMemory = StagingBuffer->MapMemory();
 
         // Put the vertex data into the mapped memory
         // No need to call vkFlushMappedMemoryRanges because of VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, I assume that at some point before or during vKSubmit call
@@ -302,7 +364,7 @@ private:
         memcpy(static_cast<FVertex*>(HostMemory) + Vertices.size(), Indices.data(), GetIndexBufferSize());
 
         // Unmap the memory now
-        VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), StagingBuffer->GetDeviceMemory());
+        StagingBuffer->UnmapMemory();
 
         // Move from CPU to GPU
         // =============================================================

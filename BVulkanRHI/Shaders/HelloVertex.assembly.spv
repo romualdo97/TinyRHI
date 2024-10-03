@@ -1,7 +1,7 @@
 ; SPIR-V
 ; Version: 1.0
 ; Generator: Google Shaderc over Glslang; 11
-; Bound: 33
+; Bound: 52
 ; Schema: 0
                OpCapability Shader
           %1 = OpExtInstImport "GLSL.std.450"
@@ -11,6 +11,12 @@
                OpSourceExtension "GL_GOOGLE_cpp_style_line_directive"
                OpSourceExtension "GL_GOOGLE_include_directive"
                OpName %main "main"
+               OpName %Transform "Transform"
+               OpName %ModelViewProjectionMatrices "ModelViewProjectionMatrices"
+               OpMemberName %ModelViewProjectionMatrices 0 "Projection"
+               OpMemberName %ModelViewProjectionMatrices 1 "View"
+               OpMemberName %ModelViewProjectionMatrices 2 "Model"
+               OpName %uModelViewProjectionMatrices "uModelViewProjectionMatrices"
                OpName %gl_PerVertex "gl_PerVertex"
                OpMemberName %gl_PerVertex 0 "gl_Position"
                OpMemberName %gl_PerVertex 1 "gl_PointSize"
@@ -20,6 +26,18 @@
                OpName %InPosition "InPosition"
                OpName %OutVertexColor "OutVertexColor"
                OpName %InVertexColor "InVertexColor"
+               OpMemberDecorate %ModelViewProjectionMatrices 0 ColMajor
+               OpMemberDecorate %ModelViewProjectionMatrices 0 Offset 0
+               OpMemberDecorate %ModelViewProjectionMatrices 0 MatrixStride 16
+               OpMemberDecorate %ModelViewProjectionMatrices 1 ColMajor
+               OpMemberDecorate %ModelViewProjectionMatrices 1 Offset 64
+               OpMemberDecorate %ModelViewProjectionMatrices 1 MatrixStride 16
+               OpMemberDecorate %ModelViewProjectionMatrices 2 ColMajor
+               OpMemberDecorate %ModelViewProjectionMatrices 2 Offset 128
+               OpMemberDecorate %ModelViewProjectionMatrices 2 MatrixStride 16
+               OpDecorate %ModelViewProjectionMatrices Block
+               OpDecorate %uModelViewProjectionMatrices DescriptorSet 0
+               OpDecorate %uModelViewProjectionMatrices Binding 0
                OpMemberDecorate %gl_PerVertex 0 BuiltIn Position
                OpMemberDecorate %gl_PerVertex 1 BuiltIn PointSize
                OpMemberDecorate %gl_PerVertex 2 BuiltIn ClipDistance
@@ -32,14 +50,22 @@
           %3 = OpTypeFunction %void
       %float = OpTypeFloat 32
     %v4float = OpTypeVector %float 4
+%mat4v4float = OpTypeMatrix %v4float 4
+%_ptr_Function_mat4v4float = OpTypePointer Function %mat4v4float
+%ModelViewProjectionMatrices = OpTypeStruct %mat4v4float %mat4v4float %mat4v4float
+%_ptr_Uniform_ModelViewProjectionMatrices = OpTypePointer Uniform %ModelViewProjectionMatrices
+%uModelViewProjectionMatrices = OpVariable %_ptr_Uniform_ModelViewProjectionMatrices Uniform
+        %int = OpTypeInt 32 1
+      %int_0 = OpConstant %int 0
+%_ptr_Uniform_mat4v4float = OpTypePointer Uniform %mat4v4float
+      %int_1 = OpConstant %int 1
+      %int_2 = OpConstant %int 2
        %uint = OpTypeInt 32 0
      %uint_1 = OpConstant %uint 1
 %_arr_float_uint_1 = OpTypeArray %float %uint_1
 %gl_PerVertex = OpTypeStruct %v4float %float %_arr_float_uint_1 %_arr_float_uint_1
 %_ptr_Output_gl_PerVertex = OpTypePointer Output %gl_PerVertex
           %_ = OpVariable %_ptr_Output_gl_PerVertex Output
-        %int = OpTypeInt 32 1
-      %int_0 = OpConstant %int 0
     %v2float = OpTypeVector %float 2
 %_ptr_Input_v2float = OpTypePointer Input %v2float
  %InPosition = OpVariable %_ptr_Input_v2float Input
@@ -53,13 +79,25 @@
 %InVertexColor = OpVariable %_ptr_Input_v3float Input
        %main = OpFunction %void None %3
           %5 = OpLabel
-         %19 = OpLoad %v2float %InPosition
-         %22 = OpCompositeExtract %float %19 0
-         %23 = OpCompositeExtract %float %19 1
-         %24 = OpCompositeConstruct %v4float %22 %23 %float_0 %float_1
-         %26 = OpAccessChain %_ptr_Output_v4float %_ %int_0
-               OpStore %26 %24
-         %32 = OpLoad %v3float %InVertexColor
-               OpStore %OutVertexColor %32
+  %Transform = OpVariable %_ptr_Function_mat4v4float Function
+         %17 = OpAccessChain %_ptr_Uniform_mat4v4float %uModelViewProjectionMatrices %int_0
+         %18 = OpLoad %mat4v4float %17
+         %20 = OpAccessChain %_ptr_Uniform_mat4v4float %uModelViewProjectionMatrices %int_1
+         %21 = OpLoad %mat4v4float %20
+         %22 = OpMatrixTimesMatrix %mat4v4float %18 %21
+         %24 = OpAccessChain %_ptr_Uniform_mat4v4float %uModelViewProjectionMatrices %int_2
+         %25 = OpLoad %mat4v4float %24
+         %26 = OpMatrixTimesMatrix %mat4v4float %22 %25
+               OpStore %Transform %26
+         %33 = OpLoad %mat4v4float %Transform
+         %37 = OpLoad %v2float %InPosition
+         %40 = OpCompositeExtract %float %37 0
+         %41 = OpCompositeExtract %float %37 1
+         %42 = OpCompositeConstruct %v4float %40 %41 %float_0 %float_1
+         %43 = OpMatrixTimesVector %v4float %33 %42
+         %45 = OpAccessChain %_ptr_Output_v4float %_ %int_0
+               OpStore %45 %43
+         %51 = OpLoad %v3float %InVertexColor
+               OpStore %OutVertexColor %51
                OpReturn
                OpFunctionEnd

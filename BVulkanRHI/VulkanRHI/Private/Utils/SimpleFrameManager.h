@@ -7,6 +7,7 @@
 #include <fstream>
 
 #include "SimpleBuffers.h"
+#include "SimpleDescriptorSetsManager.h"
 #include "../VulkanViewport.h"
 
 struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
@@ -86,7 +87,7 @@ private:
 class FSimplePipeline // NOLINT(cppcoreguidelines-special-member-functions)
 {
 public:
-    FSimplePipeline(FVulkanDevice* InDevice, VkFormat InFormat)
+    FSimplePipeline(FVulkanDevice* InDevice, FSimpleDescriptorSetsManager* InDescriptorSetManager, VkFormat InFormat)
         : Device(InDevice)
         , Pipeline(VK_NULL_HANDLE)
         , PipelineLayout(VK_NULL_HANDLE)
@@ -218,13 +219,13 @@ public:
             { 0.0f, 0.0f, 0.0f, 0.0f  } // blendConstants is a pointer to an array of four values used as the R, G, B, and A components of the blend constant that are used in blending, depending on the blend factor.
         };
 
-        // Pipeline layout
+        // Pipeline layout        
         VkPipelineLayoutCreateInfo PipelineLayoutCreateInfo
         {
             VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
             nullptr,
             0,
-            0, nullptr,
+            1, &InDescriptorSetManager->GetLayout(),
             0, nullptr
         };
         if (VulkanRHI::vkCreatePipelineLayout(Device->GetInstanceHandle(), &PipelineLayoutCreateInfo, nullptr, &PipelineLayout) != VK_SUCCESS)
@@ -324,6 +325,7 @@ public:
 
     VkPipeline GetHandle() const { return Pipeline; }
     VkRenderPass GetRenderPass() const { return RenderPass; }
+    VkPipelineLayout GetLayout() const { return PipelineLayout; }
 
 private:
     FVulkanDevice* Device;
@@ -338,7 +340,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
     FSimpleFrameManager(FVulkanDevice* InDevice, void* WindowHandle, VkFormat InFormat, const char* InDebugName = nullptr)
         : Device(InDevice)
         , Viewport(new FVulkanViewport{ InDevice, WindowHandle, 640, 480, false, InFormat })
-        , Pipeline(new FSimplePipeline{ Device, Viewport->GetSwapchainImageFormat() })
+        , DescriptorSetsManager(new FSimpleDescriptorSetsManager{ InDevice })
+        , Pipeline(new FSimplePipeline{ Device, DescriptorSetsManager, Viewport->GetSwapchainImageFormat() })
+        , ModelViewProjectionBuffer(new FSimpleBuffer{ InDevice })
         , Mesh(nullptr)
         , DebugName(InDebugName)
     {
@@ -364,12 +368,28 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
             })
             .SetIndices({ /* Triangle0: */ 0, 1, 2, /*Triangle1:*/ 2, 3, 0 })
             .Create(); // TODO: Multi-thread support
+
+        // Create the Model View Projection buffer
+        ModelViewProjectionBuffer->SetDesiredAllocationSize(sizeof(FModelViewProjectionMatrices))
+            .SetUsage(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT)
+            .SetUsedByQueues({ Device->GetGraphicsQueue() })
+            .SetDesiredMemoryProperties(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+            .Create();
+        ModelViewProjectionBuffer->MapMemory();
+        ModelViewProjectionBuffer->SetData(FModelViewProjectionMatrices{});
+        DescriptorSetsManager->SetModelViewProjection(ModelViewProjectionBuffer);
     }
 
     ~FSimpleFrameManager()
     {
         delete Viewport;
         Viewport = nullptr;
+        
+        delete DescriptorSetsManager;
+        DescriptorSetsManager = nullptr;
+
+        delete ModelViewProjectionBuffer;
+        ModelViewProjectionBuffer = nullptr;
 
         delete Pipeline;
         Pipeline = nullptr;
@@ -420,6 +440,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         // Bind cmd buffer to the graphics pipeline
         VulkanRHI::vkCmdBindPipeline(CommandBufferHandle, VK_PIPELINE_BIND_POINT_GRAPHICS, Pipeline->GetHandle());
 
+        // Bind DescriptorSets into the pipeline
+        VulkanRHI::vkCmdBindDescriptorSets(CommandBufferHandle, VK_PIPELINE_BIND_POINT_GRAPHICS, Pipeline->GetLayout(), 0, 1, &DescriptorSetsManager->GetDescriptorSets(), 0, nullptr);
+
         // Set viewport dynamically
         const VkViewport VulkanViewport
         {
@@ -458,7 +481,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
 
     FVulkanDevice* Device;
     FVulkanViewport* Viewport;
+    FSimpleDescriptorSetsManager* DescriptorSetsManager;
     FSimplePipeline* Pipeline;
+    FSimpleBuffer* ModelViewProjectionBuffer;
     FSimpleMesh* Mesh;
     const char* DebugName;
 };
