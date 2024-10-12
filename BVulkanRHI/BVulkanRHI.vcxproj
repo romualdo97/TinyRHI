@@ -117,11 +117,11 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
     <PreBuildEvent>
-      <Command>$(SolutionDir)$(ProjectName)\Shaders\CompileShaders.cmd</Command>
+      <Command>$(SolutionDir)$(ProjectName)\Assets\Shaders\CompileShaders.cmd</Command>
       <Message>Compiling shaders to byte code</Message>
     </PreBuildEvent>
     <PostBuildEvent>
-      <Command>@echo off^ xcopy /hievky "$(SolutionDir)$(ProjectName)\Shaders" "$(TargetDir)Shaders"</Command>
+      <Command>@echo off^ xcopy /hievky "$(SolutionDir)$(ProjectName)\Assets\Shaders" "$(TargetDir)Assets\Shaders"</Command>
       <Message>Copying shaders byte code into TargetDir</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -192,6 +192,8 @@
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleFrameManager.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\HostTimer.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\Logs.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\SimpleImage.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\ThirdParty\stb_image.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandBuffer.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandsDirect.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanExtensions.h" />

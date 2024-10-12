@@ -9,16 +9,31 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
         : Device(InDevice)
         , DescriptorSetLayout(VK_NULL_HANDLE)
         , DescriptorPool(VK_NULL_HANDLE)
-        , DescriptorSet(VK_NULL_HANDLE)
+        , DescriptorSets()
     {
-        // Descriptor Binding point/slot that will represent the MVP matrix
-        const VkDescriptorSetLayoutBinding BindingDescription
+        constexpr uint64_t NumDescriptorTypes = 2;
+
+        constexpr VkDescriptorSetLayoutBinding Bindings[NumDescriptorTypes] =
         {
-           0,
-           VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-           1,
-           VK_SHADER_STAGE_VERTEX_BIT,
-           nullptr
+            // Descriptor Binding point/slot that will represent the MVP matrix
+            VkDescriptorSetLayoutBinding
+            {
+                2,
+                VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                1,
+                VK_SHADER_STAGE_VERTEX_BIT,
+                nullptr
+            },
+
+            // Descriptor Binding point/slot that will represent an image and a sampler
+            VkDescriptorSetLayoutBinding
+            {
+                4,
+                VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                1,
+                VK_SHADER_STAGE_VERTEX_BIT,
+                nullptr
+            }
         };
 
         // The layout of a DescriptorSet that contains a single Descriptor  
@@ -27,7 +42,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             nullptr,
             0,
-            1, &BindingDescription
+            NumDescriptorTypes, Bindings
         };
 
         // Create the Layout object, used to tell the pipeline their accessible resources and to create the DescriptorSet itself
@@ -38,10 +53,18 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
         }
 
         // The amount of Descriptors that the pool below will be able to allocate for a given Descriptor type
-        const VkDescriptorPoolSize DescriptorPoolSize
+        constexpr VkDescriptorPoolSize DescriptorPoolSizes[NumDescriptorTypes]
         {
-            VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-            1
+            VkDescriptorPoolSize
+            {
+                VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                1
+            },
+            VkDescriptorPoolSize
+            {
+                VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                1
+            }
         };
 
         // Memory pool for creating Descriptors and DescriptorSets https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkDescriptorPoolCreateInfo.html
@@ -51,7 +74,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             nullptr,
             0,
             1, // Max allocatable DescriptorSets
-            1, &DescriptorPoolSize
+            2, DescriptorPoolSizes
         };
 
         if (VulkanRHI::vkCreateDescriptorPool(Device->GetInstanceHandle(), &DescriptorPoolCreateInfo, nullptr, &DescriptorPool) != VK_SUCCESS)
@@ -69,7 +92,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             1, &DescriptorSetLayout
         };
 
-        if (VulkanRHI::vkAllocateDescriptorSets(Device->GetInstanceHandle(), &DescriptorSetAllocateInfo, &DescriptorSet) != VK_SUCCESS)
+        if (VulkanRHI::vkAllocateDescriptorSets(Device->GetInstanceHandle(), &DescriptorSetAllocateInfo, &DescriptorSets) != VK_SUCCESS)
         {
             RHI_LOG_ERROR("Failed to create descriptor set pool\n")
             assert(false);
@@ -82,7 +105,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
         VulkanRHI::vkDestroyDescriptorPool(Device->GetInstanceHandle(), DescriptorPool, nullptr);
     }
 
-    void SetModelViewProjection(const FSimpleBuffer* InSimpleBuffer) const
+    void SetModelViewProjection(const FSimpleResource* InSimpleBuffer) const
     {
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkDescriptorBufferInfo.html
         VkDescriptorBufferInfo DescriptorBufferInfo
@@ -97,8 +120,8 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
         {
             VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             nullptr,
-            DescriptorSet,
-            0, // dstBinding,
+            DescriptorSets,
+            2, // dstBinding,
             0, //dstArrayElement
             1, // descriptorCount
             VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, // descriptorType
@@ -112,12 +135,12 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
     // The layout of all DescriptorSets that will be visible to the pipeline (currently a single Layout, this could be an array in future)
     const VkDescriptorSetLayout& GetLayout() const { return DescriptorSetLayout; }
 
-    // The actual DescriptorSets (currently only one, this could become array in future)
-    const VkDescriptorSet& GetDescriptorSets() const { return DescriptorSet; }
+    // The actual DescriptorSets
+    const VkDescriptorSet& GetDescriptorSets() const { return DescriptorSets; }
 
 private:
     FVulkanDevice* Device;
     VkDescriptorSetLayout DescriptorSetLayout;
     VkDescriptorPool DescriptorPool;
-    VkDescriptorSet DescriptorSet;
+    VkDescriptorSet DescriptorSets;
 };

@@ -72,42 +72,100 @@ struct FModelViewProjectionMatrices
     };
 };
 
-struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
+struct FSimpleResource // NOLINT(cppcoreguidelines-special-member-functions)
 {
-    FSimpleBuffer(FVulkanDevice* InDevice)
+    FSimpleResource(FVulkanDevice* InDevice)
         : Device(InDevice)
+        , BuildParams()
         , Buffer(VK_NULL_HANDLE)
+        , Image(VK_NULL_HANDLE)
         , DeviceMemory(VK_NULL_HANDLE)
-        , HostMemory(nullptr)
+        , HostMappedMemory(nullptr)
     {}
 
-    FSimpleBuffer& SetDesiredAllocationSize(VkDeviceSize InSize)
+    FSimpleResource& AsBuffer()
+    {
+        BuildParams.bIsImage = false;
+        return *this;
+    }
+
+    FSimpleResource& SetDesiredAllocationSize(VkDeviceSize InSize)
     {
         BuildParams.DesiredAllocationSize = InSize;
         return *this;
     }
 
-    FSimpleBuffer& SetUsage(VkBufferUsageFlags InUsage)
+    FSimpleResource& SetUsage(VkBufferUsageFlags InUsage)
     {
-        BuildParams.Usage = InUsage;
+        BuildParams.BufferUsage = InUsage;
         return *this;
     }
 
-    FSimpleBuffer& SetUsedByQueues(std::initializer_list<FVulkanQueue*> InQueues)
+    FSimpleResource& SetUsedByQueues(std::initializer_list<FVulkanQueue*> InQueues)
     {
         BuildParams.UsedByQueues = InQueues;
         return *this;
     }
 
-    FSimpleBuffer& SetDesiredMemoryProperties(VkMemoryPropertyFlags InProperties)
+    FSimpleResource& SetDesiredMemoryProperties(VkMemoryPropertyFlags InProperties)
     {
         BuildParams.DesiredMemoryProperties = InProperties;
         return *this;
     }
 
+    FSimpleResource& AsImage()
+    {
+        BuildParams.bIsImage = true;
+        return *this;
+    }
+
+    FSimpleResource& SetImageSize(uint32_t InWidth, uint32_t InHeight)
+    {
+        constexpr uint32_t Depth = 1;
+        BuildParams.ImageExtent = VkExtent3D
+        {
+            InWidth,
+            InHeight,
+            Depth
+        };
+        return *this;
+    }
+
+    FSimpleResource& SetImageUsage(VkImageUsageFlags InImageUsage)
+    {
+        BuildParams.ImageUsage = InImageUsage;
+        return *this;
+    }
+
+    FSimpleResource& SetImageFormat(VkFormat InFormat)
+    {
+        BuildParams.ImageFormat = InFormat;
+        return *this;
+    }
+
+    FSimpleResource& SetImageTiling(VkImageTiling InTiling)
+    {
+        BuildParams.ImageTiling = InTiling;
+        return *this;
+    }
+
+    FSimpleResource& SetImageInitialLayout(VkImageLayout InInitialLayout)
+    {
+        BuildParams.ImageInitialLayout = InInitialLayout;
+        return *this;
+    }
+
     void Create()
     {
-        CreateBuffer();
+        if (BuildParams.bIsImage)
+        {
+            CreateImage();
+        }
+        else
+        {
+            CreateBuffer();            
+        }
+
         AllocateMemory();
     }
 
@@ -123,36 +181,45 @@ struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
             return nullptr;
         }
         
-        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), DeviceMemory, InDeviceMemoryOffset, BuildParams.DesiredAllocationSize, 0, &HostMemory) != VK_SUCCESS)
+        if (VulkanRHI::vkMapMemory(Device->GetInstanceHandle(), DeviceMemory, InDeviceMemoryOffset, BuildParams.DesiredAllocationSize, 0, &HostMappedMemory) != VK_SUCCESS)
         {
             RHI_LOG_ERROR("[%hs] Error mapping GPU and CPU memory", __FUNCTION__)
             return nullptr;
         }
 
-        return static_cast<Type*>(HostMemory);
+        return static_cast<Type*>(HostMappedMemory);
     }
+    //
+    // void PutData(void* InData, uint64_t SizeToCopy, bool bAutoUnmap = true)
+    // {
+    //     
+    // }
 
     template<class Type>
-    void SetData(Type InData)
+    void PutData(Type InData, bool bAutoUnmap = true)
     {
-        if (!HostMemory)
+        if (!HostMappedMemory)
         {
-            RHI_LOG_ERROR("[%hs] Memory is not mapped", __FUNCTION__)
-            return;
+            MapMemory();
         }
 
-        memcpy(HostMemory, &InData, sizeof(Type));
+        memcpy(HostMappedMemory, &InData, sizeof(Type));
+
+        if (bAutoUnmap)
+        {
+            UnmapMemory();
+        }
     }
 
     void UnmapMemory()
     {
         VulkanRHI::vkUnmapMemory(Device->GetInstanceHandle(), DeviceMemory);
-        HostMemory = nullptr;
+        HostMappedMemory = nullptr;
     }
     
-    ~FSimpleBuffer()
+    ~FSimpleResource()
     {
-        if (HostMemory)
+        if (HostMappedMemory)
         {
             UnmapMemory();
         }
@@ -162,15 +229,98 @@ struct FSimpleBuffer // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
 private:
+    struct FBuildParams
+    {
+        // Resource represents an image or a buffer
+        bool bIsImage{ false };
+
+        // VkBufferCreateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkBufferCreateInfo.html
+        VkDeviceSize DesiredAllocationSize{ 0 };
+        VkBufferUsageFlags BufferUsage{ 0 };
+
+        // VkImageCreateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkImageCreateInfo.html
+        VkImageUsageFlags ImageUsage{ 0 };
+        VkExtent3D ImageExtent{};
+        VkFormat ImageFormat{};
+        VkImageTiling ImageTiling{};
+        VkImageLayout ImageInitialLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
+
+        // VkMemoryAllocateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkMemoryAllocateInfo.html
+        VkMemoryPropertyFlags DesiredMemoryProperties{ 0 };
+
+        // Queues using this resource
+        std::vector<FVulkanQueue*> UsedByQueues{};
+    };
+
+    struct FQueuesSharingModeInfo
+    {
+        VkSharingMode SharingMode;
+        uint32_t QueueFamilyIndexCount;
+        std::vector<uint32_t> QueueFamilyIndices;
+    };
+
     void CreateBuffer()
+    {
+        FQueuesSharingModeInfo SharingInfo = GetQueuesSharingModeInfo();
+
+        const VkBufferCreateInfo BufferCreateInfo
+        {
+            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            nullptr,
+            0,
+            BuildParams.DesiredAllocationSize,
+            BuildParams.BufferUsage,
+            SharingInfo.SharingMode,
+            SharingInfo.QueueFamilyIndexCount,
+            SharingInfo.QueueFamilyIndices.data()
+        };
+
+        if (VulkanRHI::vkCreateBuffer(Device->GetInstanceHandle(), &BufferCreateInfo, nullptr, &Buffer) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("[%hs] Failed to create Buffer", __FUNCTION__)
+            assert(false);
+        }
+    }
+
+    void CreateImage()
+    {
+        FQueuesSharingModeInfo SharingInfo = GetQueuesSharingModeInfo();
+
+        const VkImageCreateInfo ImageCreateInfo
+        {
+            VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+            nullptr,
+            0,
+            VK_IMAGE_TYPE_2D,
+            BuildParams.ImageFormat,
+            BuildParams.ImageExtent,
+            1, // MipLevels
+            1, // ArrayLayers
+            VK_SAMPLE_COUNT_1_BIT, // Samples
+            BuildParams.ImageTiling,
+            BuildParams.ImageUsage,
+            SharingInfo.SharingMode,
+            SharingInfo.QueueFamilyIndexCount,
+            SharingInfo.QueueFamilyIndices.data(),
+            BuildParams.ImageInitialLayout
+        };
+
+        if (VulkanRHI::vkCreateImage(Device->GetInstanceHandle(), &ImageCreateInfo, nullptr, &Image) != VK_SUCCESS)
+        {
+            RHI_LOG_ERROR("[%hs] Failed to create Image", __FUNCTION__)
+            assert(false);
+        }
+    }
+
+    FQueuesSharingModeInfo GetQueuesSharingModeInfo() const
     {
         assert(!BuildParams.UsedByQueues.empty());
 
-        const VkSharingMode BufferSharingMode = BuildParams.UsedByQueues.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
+        const VkSharingMode SharingMode = BuildParams.UsedByQueues.size() > 1 ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE;
 
         uint32_t NumOfQueuesSharing = 0;
         std::vector<uint32_t> QueuesSharing{};
-        if (BufferSharingMode == VK_SHARING_MODE_CONCURRENT)
+        if (SharingMode == VK_SHARING_MODE_CONCURRENT)
         {
             NumOfQueuesSharing = static_cast<uint32_t>(BuildParams.UsedByQueues.size());
             for (uint32_t i = 0; i < NumOfQueuesSharing; ++i)
@@ -179,30 +329,28 @@ private:
             }
         }
 
-        const VkBufferCreateInfo BufferCreateInfo
+        return FQueuesSharingModeInfo
         {
-            VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-            nullptr,
-            0,
-            BuildParams.DesiredAllocationSize,
-            BuildParams.Usage,
-            BufferSharingMode,
+            SharingMode,
             NumOfQueuesSharing,
-            QueuesSharing.data()
+            std::move(QueuesSharing)
         };
-
-        if (VulkanRHI::vkCreateBuffer(Device->GetInstanceHandle(), &BufferCreateInfo, nullptr, &Buffer))
-        {
-            RHI_LOG_ERROR("[%hs] Failed to create Vertex Buffer", __FUNCTION__)
-            assert(false);
-        }
     }
-
+    
     void AllocateMemory()
     {
+        const VkDevice DeviceHandle = Device->GetInstanceHandle();
+
         // Get the memory requirements for the not yet allocated buffer
         VkMemoryRequirements MemoryRequirements;
-        VulkanRHI::vkGetBufferMemoryRequirements(Device->GetInstanceHandle(), Buffer, &MemoryRequirements);
+        if (BuildParams.bIsImage)
+        {
+            VulkanRHI::vkGetImageMemoryRequirements(DeviceHandle, Image, &MemoryRequirements);
+        }
+        else
+        {
+            VulkanRHI::vkGetBufferMemoryRequirements(DeviceHandle, Buffer, &MemoryRequirements);            
+        }
 
         const VkMemoryAllocateInfo AllocateInfo
         {
@@ -212,14 +360,21 @@ private:
             SelectMemoryTypeIndex(MemoryRequirements, BuildParams.DesiredMemoryProperties)
         };
 
-        if (VulkanRHI::vkAllocateMemory(Device->GetInstanceHandle(), &AllocateInfo, nullptr, &DeviceMemory) != VK_SUCCESS)
+        if (VulkanRHI::vkAllocateMemory(DeviceHandle, &AllocateInfo, nullptr, &DeviceMemory) != VK_SUCCESS)
         {
-            RHI_LOG_ERROR("[%hs] Failed to allocate buffer memory", __FUNCTION__)
+            RHI_LOG_ERROR("[%hs] Failed to allocate memory", __FUNCTION__)
             assert(false);
             return;
         }
 
-        VulkanRHI::vkBindBufferMemory(Device->GetInstanceHandle(), Buffer, DeviceMemory, 0);
+        if (BuildParams.bIsImage)
+        {
+            VulkanRHI::vkBindImageMemory(DeviceHandle, Image, DeviceMemory, 0);
+        }
+        else
+        {
+            VulkanRHI::vkBindBufferMemory(DeviceHandle, Buffer, DeviceMemory, 0);            
+        }
     }
 
     uint32_t SelectMemoryTypeIndex(const VkMemoryRequirements& MemoryRequirements, const VkMemoryPropertyFlags DesiredMemoryProperties) const
@@ -256,30 +411,22 @@ private:
     }
 
 private:
-    struct FBuildParams
-    {
-        // VkBufferCreateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkBufferCreateInfo.html
-        VkDeviceSize DesiredAllocationSize{ 0 };
-        VkBufferUsageFlags Usage{ 0 };
-        std::vector<FVulkanQueue*> UsedByQueues{};
-
-        // VkMemoryAllocateInfo https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkMemoryAllocateInfo.html
-        VkMemoryPropertyFlags DesiredMemoryProperties{ 0 };
-    };
-
-    FBuildParams BuildParams;
     FVulkanDevice* Device;
+    FBuildParams BuildParams;
+
     VkBuffer Buffer;
+    VkImage Image;
+
     VkDeviceMemory DeviceMemory;
-    void* HostMemory;
+    void* HostMappedMemory;
 };
 
 struct FSimpleMesh // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleMesh(FVulkanDevice* InDevice)
         : Device(InDevice)
-        , StagingBuffer(new FSimpleBuffer{ Device })
-        , GpuBuffer(new FSimpleBuffer{ Device })
+        , StagingBuffer(new FSimpleResource{ Device })
+        , GpuBuffer(new FSimpleResource{ Device })
     {}
 
     FSimpleMesh& SetVertices(std::initializer_list<FVertex> InVertices)
@@ -400,8 +547,8 @@ private:
 
 private:
     FVulkanDevice* Device;
-    FSimpleBuffer* StagingBuffer; // CPU visible memory where we prepare data for transfer/upload into GPU
-    FSimpleBuffer* GpuBuffer; // Buffer in device memory so it's optimal for GPU
+    FSimpleResource* StagingBuffer; // CPU visible memory where we prepare data for transfer/upload into GPU
+    FSimpleResource* GpuBuffer; // Buffer in device memory so it's optimal for GPU
 
     // Mesh data
     std::vector<FVertex> Vertices;

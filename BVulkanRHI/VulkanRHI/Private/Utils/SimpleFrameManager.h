@@ -19,8 +19,8 @@ struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
     {
         FScopedTimer Timer{ __FUNCTION__, InFileName };
 
-        constexpr uint64_t MaxFilePathSize = 128;
-        char ShadersDir[MaxFilePathSize] = "Shaders/";
+        constexpr uint64_t MaxFilePathSize = 256;
+        char ShadersDir[MaxFilePathSize] = "Assets/Shaders/";
         if (strcat_s(ShadersDir, MaxFilePathSize, InFileName) != 0)
         {
             RHI_LOG_ERROR("Failed to deduct file path for shader %s", InFileName)
@@ -342,7 +342,7 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         , Viewport(new FVulkanViewport{ InDevice, WindowHandle, 640, 480, false, InFormat })
         , DescriptorSetsManager(new FSimpleDescriptorSetsManager{ InDevice })
         , Pipeline(new FSimplePipeline{ Device, DescriptorSetsManager, Viewport->GetSwapchainImageFormat() })
-        , ModelViewProjectionBuffer(new FSimpleBuffer{ InDevice })
+        , ModelViewProjectionBuffer(new FSimpleResource{ InDevice })
         , Mesh(nullptr)
         , DebugName(InDebugName)
     {
@@ -375,8 +375,9 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
             .SetUsedByQueues({ Device->GetGraphicsQueue() })
             .SetDesiredMemoryProperties(VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
             .Create();
-        ModelViewProjectionBuffer->MapMemory();
-        ModelViewProjectionBuffer->SetData(FModelViewProjectionMatrices{});
+
+        ModelViewProjectionBuffer->PutData(FModelViewProjectionMatrices{});
+
         DescriptorSetsManager->SetModelViewProjection(ModelViewProjectionBuffer);
     }
 
@@ -483,7 +484,7 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
     FVulkanViewport* Viewport;
     FSimpleDescriptorSetsManager* DescriptorSetsManager;
     FSimplePipeline* Pipeline;
-    FSimpleBuffer* ModelViewProjectionBuffer;
+    FSimpleResource* ModelViewProjectionBuffer;
     FSimpleMesh* Mesh;
     const char* DebugName;
 };

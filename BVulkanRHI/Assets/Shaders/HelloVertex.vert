@@ -1,6 +1,6 @@
 #version 450
 
-layout(set = 0, binding = 0) uniform ModelViewProjectionMatrices
+layout(set = 0, binding = 2) uniform ModelViewProjectionMatrices
 {
     mat4 Projection;
     mat4 View;

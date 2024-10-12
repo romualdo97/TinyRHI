@@ -37,7 +37,7 @@
                OpMemberDecorate %ModelViewProjectionMatrices 2 MatrixStride 16
                OpDecorate %ModelViewProjectionMatrices Block
                OpDecorate %uModelViewProjectionMatrices DescriptorSet 0
-               OpDecorate %uModelViewProjectionMatrices Binding 0
+               OpDecorate %uModelViewProjectionMatrices Binding 2
                OpMemberDecorate %gl_PerVertex 0 BuiltIn Position
                OpMemberDecorate %gl_PerVertex 1 BuiltIn PointSize
                OpMemberDecorate %gl_PerVertex 2 BuiltIn ClipDistance
