@@ -1,12 +1,12 @@
 ; SPIR-V
 ; Version: 1.0
 ; Generator: Google Shaderc over Glslang; 11
-; Bound: 52
+; Bound: 56
 ; Schema: 0
                OpCapability Shader
           %1 = OpExtInstImport "GLSL.std.450"
                OpMemoryModel Logical GLSL450
-               OpEntryPoint Vertex %main "main" %_ %InPosition %OutVertexColor %InVertexColor
+               OpEntryPoint Vertex %main "main" %_ %InPosition %OutVertexColor %InVertexColor %OutTextureCoord %InTextureCoord
                OpSource GLSL 450
                OpSourceExtension "GL_GOOGLE_cpp_style_line_directive"
                OpSourceExtension "GL_GOOGLE_include_directive"
@@ -26,6 +26,8 @@
                OpName %InPosition "InPosition"
                OpName %OutVertexColor "OutVertexColor"
                OpName %InVertexColor "InVertexColor"
+               OpName %OutTextureCoord "OutTextureCoord"
+               OpName %InTextureCoord "InTextureCoord"
                OpMemberDecorate %ModelViewProjectionMatrices 0 ColMajor
                OpMemberDecorate %ModelViewProjectionMatrices 0 Offset 0
                OpMemberDecorate %ModelViewProjectionMatrices 0 MatrixStride 16
@@ -46,6 +48,8 @@
                OpDecorate %InPosition Location 0
                OpDecorate %OutVertexColor Location 0
                OpDecorate %InVertexColor Location 1
+               OpDecorate %OutTextureCoord Location 1
+               OpDecorate %InTextureCoord Location 2
        %void = OpTypeVoid
           %3 = OpTypeFunction %void
       %float = OpTypeFloat 32
@@ -77,6 +81,9 @@
 %OutVertexColor = OpVariable %_ptr_Output_v3float Output
 %_ptr_Input_v3float = OpTypePointer Input %v3float
 %InVertexColor = OpVariable %_ptr_Input_v3float Input
+%_ptr_Output_v2float = OpTypePointer Output %v2float
+%OutTextureCoord = OpVariable %_ptr_Output_v2float Output
+%InTextureCoord = OpVariable %_ptr_Input_v2float Input
        %main = OpFunction %void None %3
           %5 = OpLabel
   %Transform = OpVariable %_ptr_Function_mat4v4float Function
@@ -99,5 +106,7 @@
                OpStore %45 %43
          %51 = OpLoad %v3float %InVertexColor
                OpStore %OutVertexColor %51
+         %55 = OpLoad %v2float %InTextureCoord
+               OpStore %OutTextureCoord %55
                OpReturn
                OpFunctionEnd

@@ -188,7 +188,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GenericPlatform\GenericWindow.h" />
-    <ClInclude Include="VulkanRHI\Private\Utils\SimpleBuffers.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\SimpleResource.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleFrameManager.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\HostTimer.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\Logs.h" />

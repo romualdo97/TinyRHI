@@ -6,8 +6,9 @@
 #include "Logs.h"
 #include <fstream>
 
-#include "SimpleBuffers.h"
+#include "SimpleResource.h"
 #include "SimpleDescriptorSetsManager.h"
+#include "SimpleImage.h"
 #include "../VulkanViewport.h"
 
 struct FSimpleShader // NOLINT(cppcoreguidelines-special-member-functions)
@@ -343,6 +344,7 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         , DescriptorSetsManager(new FSimpleDescriptorSetsManager{ InDevice })
         , Pipeline(new FSimplePipeline{ Device, DescriptorSetsManager, Viewport->GetSwapchainImageFormat() })
         , ModelViewProjectionBuffer(new FSimpleResource{ InDevice })
+        , Image(nullptr)
         , Mesh(nullptr)
         , DebugName(InDebugName)
     {
@@ -351,19 +353,23 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
             /*InVertices:*/ { 
                 /*Vertex:*/{
                     /*Position:*/{ -0.5f, -0.5f },
-                    /*Color:*/{ 1.0f, 0.0f, 0.0f }
+                    /*Color:*/{ 1.0f, 0.0f, 0.0f },
+                    /*TextureCoord:*/ { 0.0, 0.0 }
                 },
                 /*Vertex:*/{
                     /*Position:*/{ 0.5f, -0.5f },
-                    /*Color:*/{ 0.0f, 1.0f, 1.0f }
+                    /*Color:*/{ 0.0f, 1.0f, 1.0f },
+                    /*TextureCoord:*/ { 1.0, 0.0 }
                 },
                 /*Vertex:*/{
                     /*Position:*/{ 0.5f, 0.5f },
-                    /*Color:*/{ 0.0f, 1.0f, 1.0f }
+                    /*Color:*/{ 0.0f, 1.0f, 1.0f },
+                    /*TextureCoord:*/ { 1.0, 1.0 }
                 },
                 /*Vertex:*/{
                     /*Position:*/{ -0.5f, 0.5f },
-                    /*Color:*/{ 0.0f, 0.0f, 1.0f }
+                    /*Color:*/{ 0.0f, 0.0f, 1.0f },
+                    /*TextureCoord:*/ { 0.0, 1.0 }
                 }
             })
             .SetIndices({ /* Triangle0: */ 0, 1, 2, /*Triangle1:*/ 2, 3, 0 })
@@ -377,8 +383,10 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
             .Create();
 
         ModelViewProjectionBuffer->PutData(FModelViewProjectionMatrices{});
+        DescriptorSetsManager->UpdateUniformBufferDescriptor(ModelViewProjectionBuffer);
 
-        DescriptorSetsManager->SetModelViewProjection(ModelViewProjectionBuffer);
+        Image = new FSimpleImage{ Device, "galaxy.jpg" };
+        DescriptorSetsManager->UpdateCombinedImageSamplerDescriptor(Image);
     }
 
     ~FSimpleFrameManager()
@@ -392,11 +400,14 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
         delete ModelViewProjectionBuffer;
         ModelViewProjectionBuffer = nullptr;
 
-        delete Pipeline;
-        Pipeline = nullptr;
-
+        delete Image;
+        Image = nullptr;
+        
         delete Mesh;
         Mesh = nullptr;
+
+        delete Pipeline;
+        Pipeline = nullptr;
     }
 
     void TickFrame() const
@@ -485,6 +496,7 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
     FSimpleDescriptorSetsManager* DescriptorSetsManager;
     FSimplePipeline* Pipeline;
     FSimpleResource* ModelViewProjectionBuffer;
+    FSimpleImage* Image;
     FSimpleMesh* Mesh;
     const char* DebugName;
 };

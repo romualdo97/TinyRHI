@@ -262,7 +262,7 @@ void FVulkanViewport::CreateSwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo
             // Create image views
             TextureViews.push_back(CreateImageView(Device->GetInstanceHandle(), Image, PixelFormat));
             
-            // Cmd: Transition image layout from presentation to transfer
+            // Cmd: Transition image layout from undefined to transfer dst
             constexpr VkImageSubresourceRange ImageSubresourceRange
             {
                 VK_IMAGE_ASPECT_COLOR_BIT,
@@ -299,7 +299,7 @@ void FVulkanViewport::CreateSwapchain(FVulkanSwapChainRecreateInfo* RecreateInfo
             VkClearColorValue ClearColorValue = { { 1.0f, 0.67f, 0.5f, 0.0f } };
             VulkanRHI::vkCmdClearColorImage(CommandBuffer->GetHandle(), Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &ClearColorValue, 1, &ImageSubresourceRange);
         
-            // Cmd: Transition image layout from transfer to presentation
+            // Cmd: Transition image layout from transfer dst to presentation
             const VkImageMemoryBarrier BarrierFromClearToPresent
             {
                 VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,

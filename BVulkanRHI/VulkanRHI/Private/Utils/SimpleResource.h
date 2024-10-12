@@ -7,6 +7,7 @@ struct FVertex
 {
     float Position[2];
     float Color[3];
+    float TextureCoord[2];
 
     static const VkVertexInputBindingDescription& GetBindingDescription()
     {
@@ -19,9 +20,9 @@ struct FVertex
         return BindingDescription;
     }
 
-    static const std::array<VkVertexInputAttributeDescription, 2>& GetAttributeDescriptions()
+    static const std::array<VkVertexInputAttributeDescription, 3>& GetAttributeDescriptions()
     {        
-        static std::array<VkVertexInputAttributeDescription, 2> AttributeDescriptions
+        static std::array<VkVertexInputAttributeDescription, 3> AttributeDescriptions
         {
             // Position
             VkVertexInputAttributeDescription
@@ -39,6 +40,15 @@ struct FVertex
                 0,
                 VK_FORMAT_R32G32B32_SFLOAT,
                 offsetof(FVertex, Color)
+            },
+
+            // Texture Coord
+            VkVertexInputAttributeDescription
+            {
+                2,
+                0,
+                VK_FORMAT_R32G32_SFLOAT,
+                offsetof(FVertex, TextureCoord)
             }
         };
 
@@ -65,8 +75,8 @@ struct FModelViewProjectionMatrices
     
     float Model[16]
     {
-        1, 0, 0, 0,
-        0, 0.5f, 0, 0,
+        2, 0, 0, 0,
+        0, 2, 0, 0,
         0, 0, 1, 0,
         0, 0, 0, 1
     };
@@ -76,7 +86,6 @@ struct FSimpleResource // NOLINT(cppcoreguidelines-special-member-functions)
 {
     FSimpleResource(FVulkanDevice* InDevice)
         : Device(InDevice)
-        , BuildParams()
         , Buffer(VK_NULL_HANDLE)
         , Image(VK_NULL_HANDLE)
         , DeviceMemory(VK_NULL_HANDLE)
@@ -170,7 +179,13 @@ struct FSimpleResource // NOLINT(cppcoreguidelines-special-member-functions)
     }
 
     const VkBuffer& GetBuffer() const { return Buffer; }
+    const VkImage& GetImage() const { return Image; }
     VkDeviceMemory GetDeviceMemory() const { return DeviceMemory; }
+
+    bool IsImage() const { return BuildParams.bIsImage; }
+    bool IsBuffer() const { return !BuildParams.bIsImage; }
+    uint32_t GetImageWidth() const { return BuildParams.ImageExtent.width; }
+    uint32_t GetImageHeight() const { return BuildParams.ImageExtent.height; }
 
     template<class Type = void*>
     Type* MapMemory(uint64_t InDeviceMemoryOffset = 0)
@@ -189,26 +204,17 @@ struct FSimpleResource // NOLINT(cppcoreguidelines-special-member-functions)
 
         return static_cast<Type*>(HostMappedMemory);
     }
-    //
-    // void PutData(void* InData, uint64_t SizeToCopy, bool bAutoUnmap = true)
-    // {
-    //     
-    // }
 
     template<class Type>
     void PutData(Type InData, bool bAutoUnmap = true)
     {
-        if (!HostMappedMemory)
-        {
-            MapMemory();
-        }
+        PutDataInternal(&InData, sizeof(Type), bAutoUnmap);
+    }
 
-        memcpy(HostMappedMemory, &InData, sizeof(Type));
-
-        if (bAutoUnmap)
-        {
-            UnmapMemory();
-        }
+    template<class Type>
+    void PutData(Type* InData, uint64_t NumElements, bool bAutoUnmap = true)
+    {
+        PutDataInternal(InData, sizeof(Type) * NumElements, bAutoUnmap);
     }
 
     void UnmapMemory()
@@ -224,8 +230,17 @@ struct FSimpleResource // NOLINT(cppcoreguidelines-special-member-functions)
             UnmapMemory();
         }
 
-        VulkanRHI::vkDestroyBuffer(Device->GetInstanceHandle(), Buffer, nullptr);
-        VulkanRHI::vkFreeMemory(Device->GetInstanceHandle(), DeviceMemory, nullptr);
+        const VkDevice DeviceHandle = Device->GetInstanceHandle();
+        if (BuildParams.bIsImage)
+        {
+            VulkanRHI::vkDestroyImage(DeviceHandle, Image, nullptr);
+        }
+        else
+        {
+            VulkanRHI::vkDestroyBuffer(DeviceHandle, Buffer, nullptr);            
+        }
+
+        VulkanRHI::vkFreeMemory(DeviceHandle, DeviceMemory, nullptr);
     }
 
 private:
@@ -258,6 +273,21 @@ private:
         uint32_t QueueFamilyIndexCount;
         std::vector<uint32_t> QueueFamilyIndices;
     };
+
+    void PutDataInternal(const void* InData, uint64_t BytesToCopy, bool bAutoUnmap = true)
+    {
+        if (!HostMappedMemory)
+        {
+            MapMemory();
+        }
+
+        memcpy(HostMappedMemory, InData, BytesToCopy);
+
+        if (bAutoUnmap)
+        {
+            UnmapMemory();
+        }
+    }
 
     void CreateBuffer()
     {
@@ -537,6 +567,7 @@ private:
 
         // Stall until transfer completed so it's safe to use the GPU buffer
         VulkanRHI::vkQueueWaitIdle(Device->GetTransferQueue()->GetHandle());
+        TransferCmdBufferManager->RefreshFenceStatus(nullptr);
 
         // Cleanup
         // =============================================================

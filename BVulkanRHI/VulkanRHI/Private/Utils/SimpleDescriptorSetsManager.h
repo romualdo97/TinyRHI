@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Logs.h"
+#include "SimpleImage.h"
 #include "../VulkanDevice.h"
 
 struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-functions)
@@ -31,7 +32,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
                 4,
                 VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 1,
-                VK_SHADER_STAGE_VERTEX_BIT,
+                VK_SHADER_STAGE_FRAGMENT_BIT,
                 nullptr
             }
         };
@@ -105,16 +106,18 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
         VulkanRHI::vkDestroyDescriptorPool(Device->GetInstanceHandle(), DescriptorPool, nullptr);
     }
 
-    void SetModelViewProjection(const FSimpleResource* InSimpleBuffer) const
+    void UpdateUniformBufferDescriptor(const FSimpleResource* InSimpleResource) const
     {
+        assert(InSimpleResource->IsBuffer());
+
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkDescriptorBufferInfo.html
-        VkDescriptorBufferInfo DescriptorBufferInfo
+        const VkDescriptorBufferInfo DescriptorBufferInfo
         {
-            InSimpleBuffer->GetBuffer(),
+            InSimpleResource->GetBuffer(),
             0, // offset
             VK_WHOLE_SIZE // from offset to end of buffer
         };
-        
+
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkWriteDescriptorSet.html
         const VkWriteDescriptorSet WriteDescriptorSet
         {
@@ -122,13 +125,42 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             nullptr,
             DescriptorSets,
             2, // dstBinding,
-            0, //dstArrayElement
+            0, // dstArrayElement
             1, // descriptorCount
             VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, // descriptorType
             nullptr, // pImageInfo
-            &DescriptorBufferInfo, // pBufferInfo
-            nullptr // pBufferView         
+            &DescriptorBufferInfo, // pBufferView         
+            nullptr // pBufferInfo
         };
+        
+        VulkanRHI::vkUpdateDescriptorSets(Device->GetInstanceHandle(), 1, &WriteDescriptorSet, 0, nullptr);
+    }
+
+    void UpdateCombinedImageSamplerDescriptor(const FSimpleImage* SimpleImage) const
+    {
+        // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkDescriptorImageInfo.html
+        const VkDescriptorImageInfo DescriptorImageInfo
+        {
+            SimpleImage->GetSampler(),
+            SimpleImage->GetImageView(),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        };
+
+        // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkWriteDescriptorSet.html
+        const VkWriteDescriptorSet WriteDescriptorSet
+        {
+            VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            nullptr,
+            DescriptorSets,
+            4, // dstBinding,
+            0, // dstArrayElement
+            1, // descriptorCount
+            VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, // descriptorType
+            &DescriptorImageInfo, // pImageInfo
+            nullptr, // pBufferView         
+            nullptr // pBufferInfo
+        };
+
         VulkanRHI::vkUpdateDescriptorSets(Device->GetInstanceHandle(), 1, &WriteDescriptorSet, 0, nullptr);
     }
 

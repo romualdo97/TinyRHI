@@ -103,6 +103,10 @@
     EnumMacro(PFN_vkCmdDrawIndexed, vkCmdDrawIndexed) \
     EnumMacro(PFN_vkCmdCopyBuffer, vkCmdCopyBuffer) \
     EnumMacro(PFN_vkCmdCopyImage, vkCmdCopyImage) \
+    EnumMacro(PFN_vkCmdBlitImage, vkCmdBlitImage) \
+    EnumMacro(PFN_vkCmdCopyBufferToImage, vkCmdCopyBufferToImage) \
+    EnumMacro(PFN_vkCmdCopyImageToBuffer, vkCmdCopyImageToBuffer) \
+    EnumMacro(PFN_vkCmdUpdateBuffer, vkCmdUpdateBuffer) \
     EnumMacro(PFN_vkGetBufferMemoryRequirements, vkGetBufferMemoryRequirements) \
 	EnumMacro(PFN_vkGetImageMemoryRequirements, vkGetImageMemoryRequirements) \
     EnumMacro(PFN_vkCreateBuffer, vkCreateBuffer) \
