@@ -1,8 +1,8 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ALoadingFunctions", "ALoadingFunctions\ALoadingFunctions.vcxproj", "{B0CF8B5C-89B4-4A49-A968-6F1E7BE7D1C3}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HelloWorld", "HelloWorld\HelloWorld.vcxproj", "{B0CF8B5C-89B4-4A49-A968-6F1E7BE7D1C3}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "BVulkanRHI", "BVulkanRHI\BVulkanRHI.vcxproj", "{18CC5075-DF13-42C8-B92D-A61FF7FC2E5B}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "VulkanRHI", "VulkanRHI\VulkanRHI.vcxproj", "{18CC5075-DF13-42C8-B92D-A61FF7FC2E5B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
