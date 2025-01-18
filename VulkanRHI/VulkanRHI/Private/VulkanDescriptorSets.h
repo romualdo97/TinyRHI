@@ -125,7 +125,7 @@ class FVulkanDescriptorSetsLayoutInfo
     };
 
     /**
-     * Get counter descriptor counter per stage
+     * Get descriptor counter per stage
      * 
      * @return An array containing counters per each descriptor type per each stage, the index represents the stage, see ShaderStage::EStage
      */
@@ -166,4 +166,37 @@ protected:
      * Will the contained VkDescriptorSet objects be attached to a graphic, compute or ray tracing pipeline?
      */
     VkPipelineBindPoint BindPoint = VK_PIPELINE_BIND_POINT_MAX_ENUM;
+};
+
+/**
+ * Contains the actual Vulkan's VkDescriptorSetLayout objects used later to create a VkPipeline or a VkDescriptorSet 
+ */
+class FVulkanDescriptorSetsLayout : public FVulkanDescriptorSetsLayoutInfo
+{
+public:
+    FVulkanDescriptorSetsLayout(FVulkanDevice* InDevice);
+    ~FVulkanDescriptorSetsLayout();
+
+private:
+    FVulkanDevice* Device;
+    std::vector<VkDescriptorSetLayout> LayoutHandles;
+    std::vector<uint32_t> LayoutHandleIds;
+    VkDescriptorSetAllocateInfo DescriptorSetAllocateInfo;
+};
+
+/**
+ * A pool of descriptors
+ */
+class FVulkanDescriptorPool
+{
+private:
+    FVulkanDevice* Device;
+
+    uint32_t MaxDescriptorSets;
+    uint32_t NumAllocatedDescriptorSets;
+    uint32_t PeakAllocatedDescriptorSets;
+
+    // Tracks number of allocated types, to ensure that we are not exceeding our allocated limit
+    const FVulkanDescriptorSetsLayout& Layout;
+    VkDescriptorPool DescriptorPool;
 };

@@ -89,6 +89,8 @@ public:
     VulkanRHI::FDeferredDeletionQueue2& GetDeferredDeletionQueue() { return DeferredDeletionQueue; }
     VulkanRHI::FFenceManager& GetFenceManager() { return FenceManager; }
 
+    const VkPhysicalDeviceLimits& GetLimits() const { return GpuProps.limits; }
+
     FVulkanCommandBufferManager* GetCommandBufferManager() const { return CommandBufferManager; }
     FVulkanCommandBufferManager* GetTransferCommandBufferManager() const { return TransferCommandBufferManager; }
     
