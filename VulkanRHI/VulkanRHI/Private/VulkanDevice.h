@@ -113,7 +113,7 @@ private:
     FVulkanDynamicRHI* RHI = nullptr;
 
     FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
-    FVulkanCommandBufferManager* TransferCommandBufferManager; // Unreal don't seems to use the transfer queue, why? not much improvements?
+    FVulkanCommandBufferManager* TransferCommandBufferManager; // Unreal don't seem to use the transfer queue, why? no improvements?
 
     friend class FVulkanDynamicRHI;
 };

@@ -6,65 +6,68 @@
 #include "VulkanDevice.h"
 #include "Utils/Logs.h"
 
-static void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutExtensions)
+namespace
 {
-    uint32_t PropertyCount;
-    VulkanRHI::vkEnumerateInstanceExtensionProperties(nullptr, &PropertyCount, nullptr);
-
-    std::vector<VkExtensionProperties> ExtensionProperties{ PropertyCount };
-    VulkanRHI::vkEnumerateInstanceExtensionProperties(nullptr, &PropertyCount, ExtensionProperties.data());
-
-    // Remove unsupported extensions
-    for (uint32_t Index = 0; Index < InOutExtensions.size(); ++Index)
+    void RemoveUnsupportedInstanceExtensions(std::vector<const char*>& InOutExtensions)
     {
-        bool bIsSupported = false;
-        for (const VkExtensionProperties& ExtensionProperty : ExtensionProperties)
-        {
-            if (strcmp(ExtensionProperty.extensionName, InOutExtensions[Index]) == 0)
-            {
-                bIsSupported = true;
-                break;
-            }
-        }
+        uint32_t PropertyCount;
+        VulkanRHI::vkEnumerateInstanceExtensionProperties(nullptr, &PropertyCount, nullptr);
 
-        if (!bIsSupported)
+        std::vector<VkExtensionProperties> ExtensionProperties{ PropertyCount };
+        VulkanRHI::vkEnumerateInstanceExtensionProperties(nullptr, &PropertyCount, ExtensionProperties.data());
+
+        // Remove unsupported extensions
+        for (uint32_t Index = 0; Index < InOutExtensions.size(); ++Index)
         {
-            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
-            InOutExtensions.erase(InOutExtensions.begin() + Index);
-            --Index;
-        }        
-    }    
+            bool bIsSupported = false;
+            for (const VkExtensionProperties& ExtensionProperty : ExtensionProperties)
+            {
+                if (strcmp(ExtensionProperty.extensionName, InOutExtensions[Index]) == 0)
+                {
+                    bIsSupported = true;
+                    break;
+                }
+            }
+
+            if (!bIsSupported)
+            {
+                RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
+                InOutExtensions.erase(InOutExtensions.begin() + Index);
+                --Index;
+            }        
+        }    
+    }
+
+    void RemoveUnsupportedDeviceExtensions(const FVulkanDevice* Device, std::vector<const char*>& InOutExtensions)
+    {
+        uint32_t PropertyCount;
+        VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, nullptr);
+
+        std::vector<VkExtensionProperties> ExtensionProperties{ PropertyCount };
+        VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, ExtensionProperties.data());
+
+        // Remove unsupported extensions
+        for (uint32_t Index = 0; Index < InOutExtensions.size(); ++Index)
+        {
+            bool bIsSupported = false;
+            for (const VkExtensionProperties& ExtensionProperty : ExtensionProperties)
+            {
+                if (strcmp(ExtensionProperty.extensionName, InOutExtensions[Index]) == 0)
+                {
+                    bIsSupported = true;
+                    break;
+                }
+            }
+
+            if (!bIsSupported)
+            {
+                RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
+                InOutExtensions.erase(InOutExtensions.begin() + Index);
+                --Index;
+            }        
+        }    
+    }
 }
-
-static void RemoveUnsupportedDeviceExtensions(const FVulkanDevice* Device, std::vector<const char*>& InOutExtensions)
-{
-    uint32_t PropertyCount;
-    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, nullptr);
-
-    std::vector<VkExtensionProperties> ExtensionProperties{ PropertyCount };
-    VulkanRHI::vkEnumerateDeviceExtensionProperties(Device->GetPhysicalDevice(), nullptr, &PropertyCount, ExtensionProperties.data());
-
-    // Remove unsupported extensions
-    for (uint32_t Index = 0; Index < InOutExtensions.size(); ++Index)
-    {
-        bool bIsSupported = false;
-        for (const VkExtensionProperties& ExtensionProperty : ExtensionProperties)
-        {
-            if (strcmp(ExtensionProperty.extensionName, InOutExtensions[Index]) == 0)
-            {
-                bIsSupported = true;
-                break;
-            }
-        }
-
-        if (!bIsSupported)
-        {
-            RHI_LOG_ERROR("Failed to activate extension %s because is not supported\n", InOutExtensions[Index])
-            InOutExtensions.erase(InOutExtensions.begin() + Index);
-            --Index;
-        }        
-    }    
-} 
 
 std::vector<const char*> FVulkanDeviceExtension::GetSupportedAndActiveExtensions(const FVulkanDevice* InDevice)
 {

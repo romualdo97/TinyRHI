@@ -21,7 +21,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             {
                 2,
                 VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                1,
+                1, 
                 VK_SHADER_STAGE_VERTEX_BIT,
                 nullptr
             },
@@ -52,6 +52,7 @@ struct FSimpleDescriptorSetsManager // NOLINT(cppcoreguidelines-special-member-f
             RHI_LOG_ERROR("Failed to create descriptor set layout\n")
             assert(false);
         }
+
 
         // The amount of Descriptors that the pool below will be able to allocate for a given Descriptor type
         constexpr VkDescriptorPoolSize DescriptorPoolSizes[NumDescriptorTypes]

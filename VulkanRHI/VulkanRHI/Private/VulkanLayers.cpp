@@ -41,12 +41,12 @@ bool IsLayerSupported(const char* LayerName, const std::vector<VkLayerProperties
 std::vector<const char*> GetDebugLayers()
 {
     std::vector<const char*> OutLayers;
-    
+
 #if VULKAN_HAS_DEBUGGING_ENABLED
     OutLayers.push_back(KHRONOS_STANDARD_VALIDATION_LAYER_NAME);
 #endif
-    
-    return OutLayers;    
+
+    return OutLayers;
 }
 
 // ReSharper disable once CppMemberFunctionMayBeStatic
