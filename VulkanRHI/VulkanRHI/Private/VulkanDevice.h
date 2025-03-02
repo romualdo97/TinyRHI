@@ -8,19 +8,73 @@
 
 class FVulkanQueue;
 
+/**
+ * Optional device extensions that are supported and activated
+ */
+struct FOptionalVulkanDeviceExtensions
+{
+    struct FActivatedExtensions
+    {
+        // Promoted to 1.2
+        uint64_t HasEXTDescriptorIndexing : 1; // https://registry.khronos.org/vulkan/specs/latest/man/html/VK_EXT_descriptor_indexing.html
+    };
+
+    union
+    {
+        FActivatedExtensions Activated; // The list of activated extensions
+        uint64_t Packed; // Bitfield of enabled extensions
+    };
+
+    FOptionalVulkanDeviceExtensions()
+        : Packed(0)
+    {
+        static_assert(sizeof(FOptionalVulkanDeviceExtensions) == sizeof(Packed), "Size of member Packed is not enough, more bits needed for Packed!");
+    }
+};
+
+/** Query the implementation's supported features from Vulkan 1.0, 1.2, and 1.3 */
 class FVulkanPhysicalDeviceFeatures
 {
 public:
     void Query(VkPhysicalDevice PhysicalDevice, uint32_t APIVersion);
 
-    VkPhysicalDeviceFeatures	     Core_1_0;
-    VkPhysicalDeviceVulkan11Features Core_1_1;
 private:
+    // TODO: Romu, make this private in Unreal code
+    VkPhysicalDeviceFeatures	     Core10;
+    VkPhysicalDeviceVulkan11Features Core11;
+
     // Anything above Core 1.1 cannot be assumed, they should only be used by the device at init time
-    VkPhysicalDeviceVulkan12Features Core_1_2;
-    VkPhysicalDeviceVulkan13Features Core_1_3;
+    VkPhysicalDeviceVulkan12Features Core12;
+    VkPhysicalDeviceVulkan13Features Core13;
 
     friend class FVulkanDevice;
+    friend class FVulkanGenericPlatform;
+};
+
+/** All the features and properties (a.k.a limits) we need to keep around from extension initialization */
+struct FOptionalVulkanDeviceExtensionProperties
+{
+    FOptionalVulkanDeviceExtensionProperties()
+    {
+        std::memset(this, 0, sizeof(FOptionalVulkanDeviceExtensionProperties));
+    }
+
+    // VkPhysicalDeviceDriverPropertiesKHR PhysicalDeviceDriverProperties;
+
+    VkPhysicalDeviceDescriptorBufferPropertiesEXT DescriptorBufferProps;
+    // VkPhysicalDeviceSubgroupSizeControlPropertiesEXT SubgroupSizeControlProperties;
+
+    // VkPhysicalDeviceAccelerationStructurePropertiesKHR AccelerationStructureProps;
+    // VkPhysicalDeviceRayTracingPipelinePropertiesKHR RayTracingPipelineProps;
+
+    // VkPhysicalDeviceFragmentShadingRateFeaturesKHR FragmentShadingRateFeatures;
+    // VkPhysicalDeviceFragmentDensityMapFeaturesEXT FragmentDensityMapFeatures;
+    // VkPhysicalDeviceFragmentDensityMap2FeaturesEXT FragmentDensityMap2Features;
+
+    // VkPhysicalDeviceFragmentShaderBarycentricPropertiesKHR FragmentShaderBarycentricProps;
+    // VkPhysicalDeviceComputeShaderDerivativesFeaturesNV ComputeShaderDerivativesFeatures;
+
+    // VkPhysicalDeviceMeshShaderPropertiesEXT MeshShaderProperties;
 };
 
 namespace VulkanRHI
@@ -75,13 +129,13 @@ public:
     ~FVulkanDevice();
 
     void InitGPU();
-    void CreateDevice(/*TArray<const ANSICHAR*>& DeviceLayers, FVulkanDeviceExtensionArray& UEExtensions*/);
+    void CreateDevice(FVulkanDeviceExtensionArray& UEExtensions); /*TArray<const ANSICHAR*>& DeviceLayers, this is deprecated by Vulkan*/
     void PrepareForDestroy();
     void Destroy();
     void WaitUntilIdle();
     void SetupPresentQueue(VkSurfaceKHR Surface);
 
-    VkPhysicalDevice GetPhysicalDevice() const { return Gpu; }
+    VkPhysicalDevice GetPhysicalHandle() const { return Gpu; }
     VkDevice GetInstanceHandle() const { return Device; }
     FVulkanQueue* GetGraphicsQueue() const { return GfxQueue; }
     FVulkanQueue* GetTransferQueue() const { return TransferQueue; }
@@ -93,7 +147,11 @@ public:
 
     FVulkanCommandBufferManager* GetCommandBufferManager() const { return CommandBufferManager; }
     FVulkanCommandBufferManager* GetTransferCommandBufferManager() const { return TransferCommandBufferManager; }
-    
+
+    const FOptionalVulkanDeviceExtensions& GetOptionalExtensions() const { return OptionalDeviceExtensions; }
+    const FOptionalVulkanDeviceExtensionProperties& GetOptionalExtensionProperties() const { return OptionalDeviceExtensionProperties; }
+    const std::vector<const char*>& GetDeviceExtensions() const { return DeviceExtensions; }
+
 private:
     VkDevice Device;
     VkPhysicalDevice Gpu;
@@ -115,5 +173,9 @@ private:
     FVulkanCommandBufferManager* CommandBufferManager; // Unreal stores this object in an FVulkanCommandListContext object
     FVulkanCommandBufferManager* TransferCommandBufferManager; // Unreal don't seem to use the transfer queue, why? no improvements?
 
+    FOptionalVulkanDeviceExtensions	OptionalDeviceExtensions; // Activated optional extensions
+    FOptionalVulkanDeviceExtensionProperties OptionalDeviceExtensionProperties; // Implementation's limits provided for the activated optional extensions
+    std::vector<const char*> DeviceExtensions; // Name of the activated extensions
+    
     friend class FVulkanDynamicRHI;
 };

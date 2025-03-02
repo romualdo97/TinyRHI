@@ -230,7 +230,7 @@ private:
         SamplerInfo.anisotropyEnable = false;
 
         VkPhysicalDeviceProperties Properties{};
-        VulkanRHI::vkGetPhysicalDeviceProperties(Device->GetPhysicalDevice(), &Properties);
+        VulkanRHI::vkGetPhysicalDeviceProperties(Device->GetPhysicalHandle(), &Properties);
 
         SamplerInfo.maxAnisotropy = 0;//Properties.limits.maxSamplerAnisotropy;
 

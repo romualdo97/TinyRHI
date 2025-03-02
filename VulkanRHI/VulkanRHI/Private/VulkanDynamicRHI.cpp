@@ -145,17 +145,31 @@ void FVulkanDynamicRHI::CreateInstance()
         ApiVersion
     };
 
-    InstanceExtensions = FVulkanInstanceExtension::GetSupportedAndActiveExtensions();
-    InstanceLayers = SetupInstanceLayers();
-
-    const VkInstanceCreateInfo InstanceCreateInfo
+    VkInstanceCreateInfo InstanceCreateInfo
     {
         VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         nullptr, 0,
         &ApplicationInfo,
-        static_cast<uint32_t>(InstanceLayers.size()), InstanceLayers.data(),
-        static_cast<uint32_t>(InstanceExtensions.size()), InstanceExtensions.data()
+        0, nullptr,
+        0, nullptr
     };
+
+    FVulkanInstanceExtensionArray UEInstanceExtensions = FVulkanInstanceExtension::GetUESupportedInstanceExtensions(ApiVersion);
+    InstanceLayers = SetupInstanceLayers();
+    for (std::unique_ptr<FVulkanInstanceExtension>& Extension : UEInstanceExtensions)
+    {
+        if (Extension->InUse())
+        {
+            InstanceExtensions.push_back(Extension->GetExtensionName());
+            Extension->PreCreateInstance(InstanceCreateInfo, OptionalInstanceExtensions);
+        }
+    }
+
+    InstanceCreateInfo.enabledLayerCount = static_cast<uint32_t>(InstanceLayers.size());
+    InstanceCreateInfo.ppEnabledLayerNames = InstanceLayers.data();
+
+    InstanceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(InstanceExtensions.size());
+    InstanceCreateInfo.ppEnabledExtensionNames = InstanceExtensions.data();
 
     const VkResult Result = VulkanRHI::vkCreateInstance(&InstanceCreateInfo, nullptr, &Instance);
 

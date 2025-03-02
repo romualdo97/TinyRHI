@@ -3,6 +3,7 @@
 #include <libloaderapi.h>
 
 #include "../VulkanCommandsDirect.h"
+#include "../VulkanExtensions.h"
 #include "../Utils/Logs.h"
 
 static HMODULE GVulkanDLLModule;
@@ -97,9 +98,9 @@ void FVulkanWindowsPlatform::FreeVulkanLibrary()
     bAttemptedLoad = false;
 }
 
-void FVulkanWindowsPlatform::GetInstanceExtensions(std::vector<const char*>& OutExtensions)
+void FVulkanWindowsPlatform::GetInstanceExtensions(FVulkanInstanceExtensionArray& OutExtensions)
 {
-    OutExtensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+    OutExtensions.push_back(std::make_unique<FVulkanInstanceExtension>(VK_KHR_WIN32_SURFACE_EXTENSION_NAME, true, VULKAN_EXTENSION_NOT_PROMOTED));
 }
 
 void FVulkanWindowsPlatform::CreateSurface(void* WindowHandle, VkInstance Instance, VkSurfaceKHR* OutSurface)

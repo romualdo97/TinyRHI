@@ -412,7 +412,7 @@ private:
         // Query info about the available heaps of memory and the possible allocate-able types inside those heaps
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceMemoryProperties.html
         VkPhysicalDeviceMemoryProperties AvailablePhysicalMemoryProperties;
-        VulkanRHI::vkGetPhysicalDeviceMemoryProperties(Device->GetPhysicalDevice(), &AvailablePhysicalMemoryProperties);
+        VulkanRHI::vkGetPhysicalDeviceMemoryProperties(Device->GetPhysicalHandle(), &AvailablePhysicalMemoryProperties);
 
         // Select a memory type based on a set of desired properties
         // https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkMemoryPropertyFlagBits.html

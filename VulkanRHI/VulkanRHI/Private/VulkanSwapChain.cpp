@@ -52,23 +52,23 @@ FVulkanSwapChain::FVulkanSwapChain(
     // - Basic surface capabilities (min/max number of images in swap chain, min/max width and height of images)
 
     VkSurfaceCapabilitiesKHR SurfaceCapabilities;
-    VulkanRHI::vkGetPhysicalDeviceSurfaceCapabilitiesKHR(Device.GetPhysicalDevice(), Surface, &SurfaceCapabilities);
+    VulkanRHI::vkGetPhysicalDeviceSurfaceCapabilitiesKHR(Device.GetPhysicalHandle(), Surface, &SurfaceCapabilities);
 
     // - Surface formats (pixel format, color space)
     uint32_t SurfaceFormatsCount;
-    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalDevice(), Surface, &SurfaceFormatsCount, nullptr);
+    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalHandle(), Surface, &SurfaceFormatsCount, nullptr);
     assert(SurfaceFormatsCount);
 
     std::vector<VkSurfaceFormatKHR> SurfaceFormats{ SurfaceFormatsCount };
-    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalDevice(), Surface, &SurfaceFormatsCount, SurfaceFormats.data());
+    VulkanRHI::vkGetPhysicalDeviceSurfaceFormatsKHR(Device.GetPhysicalHandle(), Surface, &SurfaceFormatsCount, SurfaceFormats.data());
 
     // - Available presentation modes (Unreal does this step after checking FVulkanPlatform::SupportsQuerySurfaceProperties(), which returns true for all platforms)
     uint32_t PresentModeCount;
-    VulkanRHI::vkGetPhysicalDeviceSurfacePresentModesKHR(Device.GetPhysicalDevice(), Surface, &PresentModeCount, nullptr);
+    VulkanRHI::vkGetPhysicalDeviceSurfacePresentModesKHR(Device.GetPhysicalHandle(), Surface, &PresentModeCount, nullptr);
     assert(PresentModeCount);
 
     std::vector<VkPresentModeKHR> PresentModes{PresentModeCount};
-    VulkanRHI::vkGetPhysicalDeviceSurfacePresentModesKHR(Device.GetPhysicalDevice(), Surface, &PresentModeCount,
+    VulkanRHI::vkGetPhysicalDeviceSurfacePresentModesKHR(Device.GetPhysicalHandle(), Surface, &PresentModeCount,
                                                PresentModes.data());
     // Select a queue for presentation (GfxQueue)
     InDevice.SetupPresentQueue(Surface);
@@ -156,7 +156,7 @@ FVulkanSwapChain::FVulkanSwapChain(
             VK_NULL_HANDLE
     };
 
-    const VkResult Result = FVulkanGenericPlatform::CreateSwapchainKHR(WindowsHandle, Device.GetPhysicalDevice(), Device.GetInstanceHandle(), &SwapChainCreateInfo, nullptr, &SwapChain);
+    const VkResult Result = FVulkanGenericPlatform::CreateSwapchainKHR(WindowsHandle, Device.GetPhysicalHandle(), Device.GetInstanceHandle(), &SwapChainCreateInfo, nullptr, &SwapChain);
     if (Result != VK_SUCCESS)
     {
         RHI_LOG_ERROR("Failed to create SwapChain\n")

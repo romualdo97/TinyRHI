@@ -1,6 +1,6 @@
 #include "VulkanGenericPlatform.h"
 
-#include "VulkanCommandsDirect.h"
+#include "VulkanDevice.h"
 #include "Utils/Logs.h"
 
 bool FVulkanGenericPlatform::LoadVulkanInstanceFunctions(VkInstance InInstance)
@@ -34,6 +34,26 @@ void FVulkanGenericPlatform::ClearVulkanInstanceFunctions()
     ENUM_VK_ENTRYPOINTS_INSTANCE(CLEAR_VK_ENTRYPOINTS)
     // ENUM_VK_ENTRYPOINTS_OPTIONAL_INSTANCE(CLEAR_VK_ENTRYPOINTS);
 #undef CLEAR_VK_ENTRYPOINTS
+}
+
+void FVulkanGenericPlatform::RestrictEnabledPhysicalDeviceFeatures(FVulkanPhysicalDeviceFeatures& InOutFeaturesToEnable)
+{
+    // TODO: Romu, make argument to be a reference also in unreal
+
+    // Disable everything sparse-related
+    // InOutFeaturesToEnable.Core10.shaderResourceResidency = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.shaderResourceMinLod = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseBinding = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidencyBuffer = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidencyImage2D = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidencyImage3D = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidency2Samples = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidency4Samples = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidency8Samples = VK_FALSE;
+    // InOutFeaturesToEnable.Core10.sparseResidencyAliased = VK_FALSE;
+
+    // Romu: Disable all, pay for what you eat, and I don't know how to eat all of these features yet
+    std::memset(&InOutFeaturesToEnable, VK_FALSE, sizeof(FVulkanPhysicalDeviceFeatures));
 }
 
 VkResult FVulkanGenericPlatform::Present(

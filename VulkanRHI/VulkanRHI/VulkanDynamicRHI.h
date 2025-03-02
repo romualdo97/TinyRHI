@@ -9,6 +9,32 @@ class FVulkanSwapChain;
 class FVulkanCommandBufferManager;
 class FVulkanDevice;
 
+struct FOptionalVulkanInstanceExtensions
+{
+    struct FActivatedExtensions
+    {
+        // UE_DEPRECATED(5.3, "Vulkan 1.1 is now a requirement so there is no need to check these capabilities.")
+        // uint32_t HasKHRExternalMemoryCapabilities : 1;
+
+        // UE_DEPRECATED(5.3, "Vulkan 1.1 is now a requirement so there is no need to check these capabilities.")
+        // uint32_t HasKHRGetPhysicalDeviceProperties2 : 1;
+
+        // Romu: Empty, nothing needed here, adding just for visibility on the code study
+    };
+
+    union
+    {
+        FActivatedExtensions Activated;
+        uint32_t Packed;
+    };
+
+    FOptionalVulkanInstanceExtensions()
+        : Packed(0)
+    {
+        static_assert(sizeof(Packed) == sizeof(FOptionalVulkanInstanceExtensions), "More bits needed!");
+    }
+};
+
 /** The interface which is implemented by the dynamically bound RHI. */
 class FVulkanDynamicRHI /* : public IVulkanDynamicRHI */ // NOLINT(cppcoreguidelines-special-member-functions)
 {
@@ -55,6 +81,8 @@ protected:
 
     /** A list of all viewport RHIs that have been created. */
     std::vector<FVulkanViewport*> Viewports;
-    
+
+    FOptionalVulkanInstanceExtensions OptionalInstanceExtensions;
+
     friend class FVulkanViewport;
 };

@@ -52,30 +52,30 @@ void FVulkanPhysicalDeviceFeatures::Query(VkPhysicalDevice PhysicalDevice, uint3
     PhysicalDeviceFeatures2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 
     // Try get features from 1.1
-    PhysicalDeviceFeatures2.pNext = &Core_1_1;
-    Core_1_1.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    PhysicalDeviceFeatures2.pNext = &Core11;
+    Core11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
 
     // Try get features from 1.2
     if (APIVersion >= VK_API_VERSION_1_2)
     {
-        Core_1_1.pNext = &Core_1_2;
-        Core_1_2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+        Core11.pNext = &Core12;
+        Core12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     }
     
     // Try get features from 1.3
     if (APIVersion >= VK_API_VERSION_1_3)
     {
-        Core_1_2.pNext = &Core_1_3;
-        Core_1_3.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+        Core12.pNext = &Core13;
+        Core13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
     }
 
     VulkanRHI::vkGetPhysicalDeviceFeatures2(PhysicalDevice, &PhysicalDeviceFeatures2);
 
     // Copy features into old struct for convenience
-    Core_1_0 = PhysicalDeviceFeatures2.features;
+    Core10 = PhysicalDeviceFeatures2.features;
 
     // Apply platform restrictions
-    FVulkanPlatform::RestrictEnabledPhysicalDeviceFeatures(this);
+    FVulkanPlatform::RestrictEnabledPhysicalDeviceFeatures(*this);
 }
 
 namespace VulkanRHI
@@ -218,8 +218,60 @@ void FVulkanDevice::InitGPU()
     
     // Query base features
     PhysicalDeviceFeatures.Query(Gpu, RHI->GetApiVersion());
+
+    FVulkanDeviceExtensionArray UEExtensions = FVulkanDeviceExtension::GetUESupportedDeviceExtensions(this, RHI->GetApiVersion());
+
+    // Query advanced features
+    {
+        VkPhysicalDeviceFeatures2 PhysicalDeviceFeatures2 = {};
+        PhysicalDeviceFeatures2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+
+        for (std::unique_ptr<FVulkanDeviceExtension>& UEExtension : UEExtensions)
+        {
+            if (UEExtension->InUse())
+            {
+                UEExtension->PrePhysicalDeviceFeatures(PhysicalDeviceFeatures2);
+            }
+        }
+
+        VulkanRHI::vkGetPhysicalDeviceFeatures2(Gpu, &PhysicalDeviceFeatures2);
+
+        for (std::unique_ptr<FVulkanDeviceExtension>& UEExtension : UEExtensions)
+        {
+            if (UEExtension->InUse())
+            {
+                UEExtension->PostPhysicalDeviceFeatures(OptionalDeviceExtensions);
+            }
+        }
+    }
+
+    // Query advances properties (limits)
+    {
+        VkPhysicalDeviceProperties2 PhysicalDeviceProperties2 = {};
+        PhysicalDeviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        // PhysicalDeviceProperties2.pNext = &GpuIdProps;
+        // ZeroVulkanStruct(GpuIdProps, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES);
+
+        for (std::unique_ptr<FVulkanDeviceExtension>& UEExtension : UEExtensions)
+        {
+            if (UEExtension->InUse())
+            {
+                UEExtension->PrePhysicalDeviceProperties(PhysicalDeviceProperties2);
+            }
+        }
+
+        VulkanRHI::vkGetPhysicalDeviceProperties2(Gpu, &PhysicalDeviceProperties2);
+
+        for (std::unique_ptr<FVulkanDeviceExtension>& UEExtension : UEExtensions)
+        {
+            if (UEExtension->InUse())
+            {
+                UEExtension->PostPhysicalDeviceProperties();
+            }
+        }
+    }
     
-    CreateDevice();
+    CreateDevice(UEExtensions);
 
     FVulkanPlatform::InitDevice(this); // In unreal, does nothing for Windows
 
@@ -229,21 +281,29 @@ void FVulkanDevice::InitGPU()
     TransferCommandBufferManager = new FVulkanCommandBufferManager{ this, GetTransferQueue() };
 }
 
-void FVulkanDevice::CreateDevice()
+void FVulkanDevice::CreateDevice(FVulkanDeviceExtensionArray& UEExtensions)
 {
     assert(Device == VK_NULL_HANDLE);
 
-    std::vector<const char*> Extensions = FVulkanDeviceExtension::GetSupportedAndActiveExtensions(this);
-        
-    VkDeviceCreateInfo DeviceCreateInfo
+    // https://registry.khronos.org/vulkan/specs/latest/man/html/VkDeviceCreateInfo.html
+    VkDeviceCreateInfo DeviceCreateInfo = {};
+    DeviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    // device layers were deprecated by vulkan https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html#extendingvulkan-layers-devicelayerdeprecation
+
+    DeviceCreateInfo.pEnabledFeatures = &PhysicalDeviceFeatures.Core10;
+
+    for (std::unique_ptr<FVulkanDeviceExtension>& UEExtension : UEExtensions)
     {
-        VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        nullptr, 0,
-        0, nullptr,
-        0,  nullptr,
-        static_cast<uint32_t>(Extensions.size()), Extensions.data(),
-        nullptr
-    };
+        if (UEExtension->InUse())
+        {
+            DeviceExtensions.push_back(UEExtension->GetExtensionName());
+            UEExtension->PreCreateDevice(DeviceCreateInfo);
+        }
+    }
+
+    // Enable the extensions
+    DeviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(DeviceExtensions.size());
+    DeviceCreateInfo.ppEnabledExtensionNames = DeviceExtensions.data();
 
     std::vector<VkDeviceQueueCreateInfo> QueueFamilyInfos;
     int32_t GfxQueueFamilyIndex = -1;

@@ -22,7 +22,7 @@
     <VCProjectVersion>15.0</VCProjectVersion>
     <ProjectGuid>{B0CF8B5C-89B4-4A49-A968-6F1E7BE7D1C3}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>ALoadingFunctions</RootNamespace>
+    <RootNamespace>HelloWorld</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

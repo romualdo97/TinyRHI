@@ -8,7 +8,7 @@ public:
     static bool LoadVulkanLibrary();
     static bool LoadVulkanInstanceFunctions(VkInstance InInstance);
     static void FreeVulkanLibrary();
-    static void GetInstanceExtensions(std::vector<const char *>& OutExtensions);
+    static void GetInstanceExtensions(FVulkanInstanceExtensionArray& OutExtensions);
     static void CreateSurface(void* WindowHandle, VkInstance Instance, VkSurfaceKHR* OutSurface);
 
 private:
