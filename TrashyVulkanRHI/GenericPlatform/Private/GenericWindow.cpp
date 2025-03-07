@@ -24,14 +24,16 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
 {
     switch (msg)
     {
-    case WM_DESTROY:
-        std::cout << "Request exit\n";
-        FGenericApp::RequestExit();
-        // PostQuitMessage(0);
-        return 0;
+        case WM_DESTROY:
+        {
+            std::cout << "Request exit\n";
+            FGenericApp::RequestExit();
+            // PostQuitMessage(0);
+            return 0;
+        }
 
-    // Sent to a window when the window is about to be hidden or shown.
-    case WM_SIZE:
+        // Sent to a window when the window is about to be hidden or shown.
+        case WM_SIZE:
         {
             const int32_t NewWidth = LOWORD(lParam);
             const int32_t NewHeight = HIWORD(lParam);
@@ -54,9 +56,19 @@ LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARA
     //         EndPaint(hwnd, &ps);
     //     }
 
-    case WM_LBUTTONDOWN:
-        std::cout << "Left click\n";
-        return 0;
+        case WM_LBUTTONDOWN:
+        {
+            return 0;
+        }
+
+        case WM_KEYUP:
+        {
+            if (wParam == VK_ESCAPE)
+            {
+                FGenericApp::RequestExit();
+            }
+            return 0;
+        }
     }
 
     return DefWindowProc(hwnd, msg, wParam, lParam);

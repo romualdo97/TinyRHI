@@ -80,7 +80,7 @@ static uint32_t SelectedVulkanQueueFamilyIndex;
 static VkDevice SelectedVulkanLogicalDevice;
 static VkQueue SelectedVulkanDeviceQueue;
 
-int main(int argc, char* argv[])
+int main(int ArgCount, char* ArgValues[])
 {
     std::cout << "Hello World" << std::endl;
 

@@ -378,7 +378,7 @@ int32_t FVulkanSwapChain::AcquireImageIndex(VulkanRHI::FSemaphore** OutSemaphore
         // const uint64_t MaxImageIndex = ImageAcquiredSemaphore.size() - 1;
         // while (ImageIndex > MaxImageIndex && (Result == VK_SUCCESS || Result == VK_SUBOPTIMAL_KHR))
         // {
-        //     Result = VulkanRHI::vkAcquireNextImageKHR(
+        //     Result = TrashyVulkanRHI::vkAcquireNextImageKHR(
         //         Device.GetInstanceHandle(),
         //         SwapChain,
         //         UINT64_MAX,

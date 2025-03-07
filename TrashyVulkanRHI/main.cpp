@@ -3,7 +3,7 @@
 
 void HandleWindowSizeChanged(int32_t NewWidth, int32_t NewHeight, bool bIsMinimizing);
 
-int main(int argc, char* argv[])
+int main(int ArgCount, char* ArgValues[])
 {
     // Create a Win32 window
     FGenericWindow Window;
@@ -15,7 +15,7 @@ int main(int argc, char* argv[])
     // Hack to Pass the native window handle to RHI
     FVulkanDynamicRHI::SetWindowHandle(Window.GetOSWindowHandle());
 
-    // Load vulkan library if available, in unreal this also loads the VulkanRHI module DLL
+    // Load vulkan library if available, in unreal this also loads the TrashyVulkanRHI module DLL
     if (!FVulkanDynamicRHI::LoadDynamicRHI())
     {
         return 0;

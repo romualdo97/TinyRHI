@@ -174,7 +174,6 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="GenericPlatform\Private\GenericWindow.cpp" />
     <ClCompile Include="VulkanRHI\Private\Utils\Logs.cpp" />
-    <ClCompile Include="VulkanRHI\Private\Utils\SimpleBindlessDescriptorManager.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanCommandBuffer.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanDescriptorSets.cpp" />
     <ClCompile Include="VulkanRHI\Private\VulkanExtensions.cpp" />
@@ -190,12 +189,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="GenericPlatform\GenericWindow.h" />
-    <ClInclude Include="VulkanRHI\Private\Utils\SimpleBindlessDescriptorManager.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\SimplePipeline.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleResource.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleFrameManager.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\HostTimer.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\Logs.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleImage.h" />
+    <ClInclude Include="VulkanRHI\Private\Utils\SimpleShader.h" />
     <ClInclude Include="VulkanRHI\Private\Utils\ThirdParty\stb_image.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandBuffer.h" />
     <ClInclude Include="VulkanRHI\Private\VulkanCommandsDirect.h" />
@@ -218,6 +218,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="VulkanRHI\Private\Utils\SimpleDescriptorSetsManager.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="README.md" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

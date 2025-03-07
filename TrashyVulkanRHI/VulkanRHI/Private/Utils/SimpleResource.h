@@ -56,29 +56,29 @@ struct FVertex
     }
 };
 
-struct FModelViewProjectionMatrices
+// In Vulkan, matrices are stored in column-major order by default, meaning the elements of each column are stored consecutively in memory, 
+struct FSimpleMatrix
 {
-    float Projection[16]
+    FSimpleMatrix& SetPosition2D(const float X, const float Y)
     {
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1
-    };
-    float View[16]
+        Data[4 * 3 + 0] = X; // 4-th column, component x
+        Data[4 * 3 + 1] = Y; // 4-th column, component y
+        return *this;
+    }
+
+    FSimpleMatrix& SetScale2D(const float X, const float Y)
     {
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1
-    };
-    
-    float Model[16]
+        Data[4 * 0 + 0] = X; // 1-st column, component x
+        Data[4 * 1 + 1] = Y; // 2-nd column, component y
+        return *this;
+    }
+
+    float Data[16]
     {
-        2, 0, 0, 0,
-        0, 2, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1
+        1, 0, 0, 0, // Column 1
+        0, 1, 0, 0, // Column 2
+        0, 0, 1, 0, // Column 3
+        0, 0, 0, 1  // Column 4
     };
 };
 
