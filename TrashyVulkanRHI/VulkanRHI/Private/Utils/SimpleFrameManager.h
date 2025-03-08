@@ -72,7 +72,10 @@ struct FSimpleFrameManager // NOLINT(cppcoreguidelines-special-member-functions)
 
         // The position of each instance
         FSimpleMatrix InstancesTransform[2]{};
-        InstancesTransform[0].SetPosition2D(-0.5, 0);
+
+        InstancesTransform[0].SetPosition2D(0.25 - 1, 0)
+            .SetScale2D(0.5, 0.5);
+
         InstancesTransform[1].SetPosition2D(0.5, 0.5);
 
         InstancesMVPBuffer->SetDesiredAllocationSize(sizeof(InstancesTransform))

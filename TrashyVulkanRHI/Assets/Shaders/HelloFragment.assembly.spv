@@ -1,12 +1,12 @@
 ; SPIR-V
 ; Version: 1.0
 ; Generator: Google Shaderc over Glslang; 11
-; Bound: 25
+; Bound: 23
 ; Schema: 0
                OpCapability Shader
           %1 = OpExtInstImport "GLSL.std.450"
                OpMemoryModel Logical GLSL450
-               OpEntryPoint Fragment %main "main" %OutColor %InVertextColor %InTextureCoord
+               OpEntryPoint Fragment %main "main" %OutColor %InTextureCoord %InVertextColor
                OpExecutionMode %main OriginUpperLeft
                OpSource GLSL 450
                OpSourceExtension "GL_GOOGLE_cpp_style_line_directive"
@@ -14,36 +14,34 @@
                OpName %main "main"
                OpName %OutColor "OutColor"
                OpName %uMySampler "uMySampler"
-               OpName %InVertextColor "InVertextColor"
                OpName %InTextureCoord "InTextureCoord"
+               OpName %InVertextColor "InVertextColor"
                OpDecorate %OutColor Location 0
                OpDecorate %uMySampler DescriptorSet 0
                OpDecorate %uMySampler Binding 4
-               OpDecorate %InVertextColor Location 0
                OpDecorate %InTextureCoord Location 1
+               OpDecorate %InVertextColor Location 0
        %void = OpTypeVoid
           %3 = OpTypeFunction %void
       %float = OpTypeFloat 32
     %v4float = OpTypeVector %float 4
 %_ptr_Output_v4float = OpTypePointer Output %v4float
    %OutColor = OpVariable %_ptr_Output_v4float Output
- %float_0_25 = OpConstant %float 0.25
-%float_0_300000012 = OpConstant %float 0.300000012
-%float_0_899999976 = OpConstant %float 0.899999976
-    %float_0 = OpConstant %float 0
-         %14 = OpConstantComposite %v4float %float_0_25 %float_0_300000012 %float_0_899999976 %float_0
-         %15 = OpTypeImage %float 2D 0 0 0 1 Unknown
-         %16 = OpTypeSampledImage %15
-%_ptr_UniformConstant_16 = OpTypePointer UniformConstant %16
- %uMySampler = OpVariable %_ptr_UniformConstant_16 UniformConstant
-    %v3float = OpTypeVector %float 3
-%_ptr_Input_v3float = OpTypePointer Input %v3float
-%InVertextColor = OpVariable %_ptr_Input_v3float Input
+         %10 = OpTypeImage %float 2D 0 0 0 1 Unknown
+         %11 = OpTypeSampledImage %10
+%_ptr_UniformConstant_11 = OpTypePointer UniformConstant %11
+ %uMySampler = OpVariable %_ptr_UniformConstant_11 UniformConstant
     %v2float = OpTypeVector %float 2
 %_ptr_Input_v2float = OpTypePointer Input %v2float
 %InTextureCoord = OpVariable %_ptr_Input_v2float Input
+    %v3float = OpTypeVector %float 3
+%_ptr_Input_v3float = OpTypePointer Input %v3float
+%InVertextColor = OpVariable %_ptr_Input_v3float Input
        %main = OpFunction %void None %3
           %5 = OpLabel
-               OpStore %OutColor %14
+         %14 = OpLoad %11 %uMySampler
+         %18 = OpLoad %v2float %InTextureCoord
+         %19 = OpImageSampleImplicitLod %v4float %14 %18
+               OpStore %OutColor %19
                OpReturn
                OpFunctionEnd
