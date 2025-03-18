@@ -1,21 +1,28 @@
 ﻿#pragma once
 
 #ifdef _WIN32
+#define DLLEXPORT __declspec(dllexport)
+#define DLLIMPORT __declspec(dllimport)
+// #elif USING_MINGW
+// #define DLLEXPORT __attribute__((dllexport))
+// #define DLLIMPORT __attribute__((dllimport))
+#endif
+
+#ifdef BUILD_SHARED_LIBS
     #ifdef VULKANRHI_API_EXPORT
-        /*Enabled as "export" while compiling the dll project*/
-        #define VULKANRHI_API __declspec(dllexport)
+        #define VULKANRHI_API DLLEXPORT // Enabled as "export" while compiling the dll project
     #else
-        /*Enabled as "import" in the Client side for using already created dll file*/
-        #define VULKANRHI_API __declspec(dllimport)
+        #define VULKANRHI_API DLLIMPORT // Enabled as "import" in the Client side for using already created dll file
     #endif
 #else
     #define VULKANRHI_API
 #endif
 
-void ImFreeFunction();
+VULKANRHI_API void ImFreeFunction();
 
 class FVulkanRHI
 {
 public:
-    void SayHello();
+    VULKANRHI_API void Bar();
+    VULKANRHI_API void SayHello();
 };

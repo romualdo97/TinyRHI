@@ -11,4 +11,8 @@ target_link_libraries(VulkanRHI PUBLIC TinyUnrealCompilerFlags)
 set_target_properties(VulkanRHI PROPERTIES LINKER_LANGUAGE CXX)
 
 # Define the symbol stating we are using the declspec(dllexport) when building
-target_compile_definitions(VulkanRHI PRIVATE "VULKANRHI_API_EXPORT")
+if(BUILD_SHARED_LIBS)
+    target_compile_definitions(VulkanRHI PRIVATE "BUILD_SHARED_LIBS" "VULKANRHI_API_EXPORT")
+endif()
+
+message(${CMAKE_CXX_COMPILER_ID})
