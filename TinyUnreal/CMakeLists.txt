@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.30)
-project(TinyUnreal)
+project(TinyUnreal LANGUAGES CXX)
 
 # Specify the C++ standard for the entire project
 add_library(TinyUnrealCompilerFlags INTERFACE)
@@ -9,6 +9,7 @@ target_compile_features(TinyUnrealCompilerFlags INTERFACE cxx_std_20)
 option(BUILD_SHARED_LIBS "Build engine using shared libraries" ON)
 
 # Engine
+add_subdirectory(Engine/Core)
 add_subdirectory(Engine/VulkanRHI)
 
 # Applications using TinyUnreal
