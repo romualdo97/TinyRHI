@@ -7,9 +7,11 @@ target_compile_features(TinyUnrealCompilerFlags INTERFACE cxx_std_20)
 
 # Engine options
 option(BUILD_SHARED_LIBS "Build engine using shared libraries" ON)
+option(BUILD_WINDOWS "Build windows-specific code" ON)
 
 # Engine
 add_subdirectory(Engine/Core)
+add_subdirectory(Engine/ApplicationCore)
 add_subdirectory(Engine/VulkanRHI)
 
 # Applications using TinyUnreal
