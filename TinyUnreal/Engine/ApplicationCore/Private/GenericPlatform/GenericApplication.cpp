@@ -1,1 +1,1 @@
-﻿#include <GenericPlatform/GenericApplication.h>
+﻿#include "GenericPlatform/GenericApplication.h"

@@ -22,7 +22,7 @@ struct FGenericPlatformApplicationMisc
     static MODULE_API void RequestMinimize();
 
     /**
-     *	Pumps Windows messages.
+     *	Pumps Windows messages, this is specific to Windows operating system.
      *	@param bFromMainLoop if true, this is from the main loop, otherwise we are spinning waiting for the render thread
      */
     static MODULE_API void PumpMessages(bool bFromMainLoop);

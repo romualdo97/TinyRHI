@@ -26,8 +26,9 @@ if(BUILD_WINDOWS)
     target_sources(
         ApplicationCore
         PRIVATE
-            Private/GenericPlatform/Windows/WindowsPlatformApplicationMisc.cpp
-            Private/GenericPlatform/Windows/WindowsPlatformApplicationMisc.cpp
+            Private/Windows/WindowsPlatformApplicationMisc.cpp
+            Private/Windows/WindowsApplication.cpp
+            Private/Windows/WindowsWindow.cpp
     )
 endif()
 

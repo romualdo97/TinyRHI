@@ -2,7 +2,7 @@
 // Created by romualdo.villalobos on 3/23/2025.
 //
 
-#include <GenericPlatform/GenericPlatformApplicationMisc.h>
+#include "GenericPlatform/GenericPlatformApplicationMisc.h"
 
 FGenericApplication* FGenericPlatformApplicationMisc::CreateApplication()
 {
