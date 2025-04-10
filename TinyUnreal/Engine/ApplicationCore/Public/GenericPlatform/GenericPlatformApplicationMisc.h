@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <memory>
 #include <Platform.h>
 
 class FGenericApplication;
@@ -14,7 +15,7 @@ struct FGenericPlatformApplicationMisc
     /**
      * Creates an application instance.
      */
-    static MODULE_API FGenericApplication* CreateApplication();
+    static MODULE_API std::shared_ptr<FGenericApplication> CreateApplication();
 
     /**
      * Request application to minimize (goto background).

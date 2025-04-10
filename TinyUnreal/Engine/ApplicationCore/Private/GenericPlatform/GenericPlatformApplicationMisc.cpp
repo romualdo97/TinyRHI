@@ -1,10 +1,6 @@
-﻿//
-// Created by romualdo.villalobos on 3/23/2025.
-//
+﻿#include "GenericPlatform/GenericPlatformApplicationMisc.h"
 
-#include "GenericPlatform/GenericPlatformApplicationMisc.h"
-
-FGenericApplication* FGenericPlatformApplicationMisc::CreateApplication()
+std::shared_ptr<FGenericApplication> FGenericPlatformApplicationMisc::CreateApplication()
 {
     return nullptr;
 }

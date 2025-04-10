@@ -7,8 +7,7 @@
 /**
  * Win32 implementation of an application
  */
-class FWindowsApplication
-    : public FGenericApplication
+class FWindowsApplication final : public FGenericApplication
 {
 public:
     /**
@@ -18,12 +17,23 @@ public:
      * @param IconHandle Win32 application icon handle.
      * @return New application object.
      */
-    static MODULE_API FWindowsApplication* CreateWindowsApplication(
+    static std::shared_ptr<FWindowsApplication> CreateWindowsApplication(
         const HINSTANCE InstanceHandle,
         const HICON IconHandle);
 
     /** Virtual destructor. */
-    MODULE_API virtual ~FWindowsApplication();
+    ~FWindowsApplication() override;
+
+    /** Pop messages from the message queue assigned to the current thread https://learn.microsoft.com/en-us/windows/win32/winmsg/about-messages-and-message-queues */
+    void PumpMessages(const float TimeDelta) override;
+
+    // GenericApplication overrides
+    std::shared_ptr<FGenericWindow> MakeWindow() override;
+
+    void InitializeWindow(const std::shared_ptr<FGenericWindow>& Window,
+        const std::shared_ptr<FGenericWindowDefinition>& InDefinition,
+        const std::shared_ptr<FGenericWindow>& InParent,
+        const bool bShowImmediately) override;
 
 protected:
 
@@ -33,9 +43,6 @@ protected:
         const HICON IconHandle);
 
 private:
-
-    friend LRESULT WindowsApplication_WndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARAM lParam);
-
     /** Windows callback for message processing (forwards messages to the FWindowsApplication instance). */
     static MODULE_API LRESULT CALLBACK AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARAM lParam);
 

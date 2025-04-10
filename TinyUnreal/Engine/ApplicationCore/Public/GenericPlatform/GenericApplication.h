@@ -2,6 +2,7 @@
 
 #include <memory>
 #include "GenericWindow.h"
+#include "Platform.h"
 
 struct FGenericWindowDefinition;
 
@@ -13,7 +14,7 @@ struct FGenericWindowDefinition;
 class FGenericApplication
 {
 public:
-    virtual ~FGenericApplication() = default;
+    MODULE_API virtual ~FGenericApplication() = default;
 
     virtual void PumpMessages(const float TimeDelta) { }
 

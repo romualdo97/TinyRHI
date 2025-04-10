@@ -1,8 +1,8 @@
 ﻿add_library(ApplicationCore)
 
-target_link_libraries(ApplicationCore PUBLIC TinyUnrealCompilerFlags Core)
+target_link_libraries(ApplicationCore PUBLIC Core)
 if(BUILD_SHARED_LIBS)
-    target_compile_definitions(ApplicationCore PRIVATE "BUILD_SHARED_LIBS" "EXPORT_SHARED_LIB")
+    target_compile_definitions(ApplicationCore PRIVATE BUILD_SHARED_LIBS EXPORT_SHARED_LIB)
 endif()
 
 # Source files for the VulkanRHI module
@@ -22,7 +22,6 @@ target_sources(
 )
 
 if(BUILD_WINDOWS)
-    target_compile_definitions(ApplicationCore PRIVATE "BUILD_WINDOWS")
     target_sources(
         ApplicationCore
         PRIVATE

@@ -1,23 +1,22 @@
-﻿add_executable(HelloWorld main.cpp)
+﻿add_executable(HelloWindow main.cpp)
 
-# link HelloWorld to TinyUnrealCompilerFlags
-target_link_libraries(HelloWorld PUBLIC TinyUnrealCompilerFlags)
-target_link_libraries(HelloWorld PRIVATE VulkanRHI)
+# link dependencies
+target_link_libraries(HelloWindow PRIVATE ApplicationCore VulkanRHI)
 
 # MinGW runtime library and std library implementation
 # https://gcc.gnu.org/onlinedocs/gccint/Libgcc.html
 # https://gcc.gnu.org/onlinedocs/gcc-12.3.0/gcc/Link-Options.html
 # https://stackoverflow.com/questions/40676193/what-is-libc-and-libstdc
 if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
-    target_link_options(HelloWorld PRIVATE -static -static-libgcc -static-libstdc++)
+    target_link_options(HelloWindow PRIVATE -static -static-libgcc -static-libstdc++)
 #elseif (${CMAKE_CXX_COMPILER_ID} STREQUAL MSVC)
-#    target_link_options(HelloWorld PRIVATE -static -static-libgcc -static-libstdc++)
+#    target_link_options(HelloWindow PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
 
 # Copy dependency DLLs into the exe folder
 # https://stackoverflow.com/questions/6594796/how-do-i-make-cmake-output-into-a-bin-dir
-add_custom_command(TARGET HelloWorld POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:HelloWorld> $<TARGET_RUNTIME_DLLS:HelloWorld>
+add_custom_command(TARGET HelloWindow POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:HelloWindow> $<TARGET_RUNTIME_DLLS:HelloWindow>
     COMMAND_EXPAND_LISTS)
 
 # How to copy DLL files into the same folder as the executable using CMake?

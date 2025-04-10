@@ -2,7 +2,7 @@
 #include "Windows/WindowsApplication.h"
 #include "Windows/WindowsPlatformApplicationMisc.h"
 
-FGenericApplication* FWindowsPlatformApplicationMisc::CreateApplication()
+std::shared_ptr<FGenericApplication> FWindowsPlatformApplicationMisc::CreateApplication()
 {
     // Unreal grabs this from the WinMain function (for win32 windowed applications),
     // temporarily ignoring that approach to allow usage of the standard C/C++ main function
@@ -21,7 +21,13 @@ void FWindowsPlatformApplicationMisc::RequestMinimize()
 
 void FWindowsPlatformApplicationMisc::PumpMessages(bool bFromMainLoop)
 {
+    MSG Message;
 
+    while (::PeekMessage(&Message, nullptr, 0, 0, PM_REMOVE))
+    {
+        ::TranslateMessage(&Message);
+        ::DispatchMessage(&Message);
+    }
 }
 
 #endif // BUILD_WINDOWS

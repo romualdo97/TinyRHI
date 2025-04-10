@@ -8,7 +8,8 @@
  */
 class FWindowsPlatformApplicationMisc : public FGenericPlatformApplicationMisc
 {
-    static MODULE_API FGenericApplication* CreateApplication();
+public:
+    static MODULE_API std::shared_ptr<FGenericApplication> CreateApplication();
     static MODULE_API void RequestMinimize();
     static MODULE_API void PumpMessages(bool bFromMainLoop);
 };
