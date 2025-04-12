@@ -1,6 +1,27 @@
-﻿
-#include <GenericPlatform/GenericApplication.h>
+﻿#include "CoreGlobals.h"
+#include "GenericPlatform/GenericApplication.h"
+#include "GenericPlatform/GenericWindow.h"
+#include "GenericPlatform/GenericWindowDefinition.h"
 #include "HAL/PlatformApplicationMisc.h"
+
+std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
+{
+    return std::make_shared<FGenericWindowDefinition>(
+        FGenericWindowDefinition
+        {
+            .XDesiredPositionOnScreen = 20,
+            .YDesiredPositionOnScreen = 0,
+            .WidthDesiredOnScreen = 480,
+            .HeightDesiredOnScreen = 800,
+
+            .HasOSWindowBorder = true,
+            .HasCloseButton = true,
+            .SupportsMinimize = true,
+            .SupportsMaximize = true,
+
+            .Title = "Hello unicode ∃y ∀x ¬(x ≺ y)! 😀"
+        });
+}
 
 int main()
 {
@@ -10,13 +31,13 @@ int main()
 
     Application->InitializeWindow(
         Window, // Window
-        nullptr, // InDefinition
+        MakeDefaultDefinition(), // InDefinition
         nullptr, // InParent
         true); // bShowImmediately
 
-    while (true)
+    while (!IsEngineExitRequested())
     {
-        FPlatformApplicationMisc::PumpMessages(-1.0f);
+        FPlatformApplicationMisc::PumpMessages(true);
     }
 
     return 0;

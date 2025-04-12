@@ -1,18 +1,13 @@
 ﻿#include "Windows/WindowsApplication.h"
-
-#include <iostream>
 #include "Windows/WindowsWindow.h"
+#include <CoreGlobals.h>
+#include <iostream>
 
 std::shared_ptr<FWindowsApplication> FWindowsApplication::CreateWindowsApplication(
     const HINSTANCE InstanceHandle,
     const HICON IconHandle)
 {
     return std::shared_ptr<FWindowsApplication>(new FWindowsApplication(InstanceHandle, IconHandle));
-}
-
-FWindowsApplication::~FWindowsApplication()
-{
-
 }
 
 void FWindowsApplication::PumpMessages(const float TimeDelta)
@@ -67,6 +62,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         case WM_CLOSE:
         {
             std::cout << "Close bypassed\n";
+            RequestEngineExit();
             return 0;
         }
 
@@ -136,9 +132,9 @@ bool FWindowsApplication::RegisterWin32Class(
     wc.lpszMenuName = nullptr;
     wc.lpszClassName = FWindowsWindow::AppWindowClass;
 
-    if (!::RegisterClass(&wc))
+    if (!::RegisterClassW(&wc))
     {
-        ::MessageBox(nullptr, TEXT("Window Registration Failed!"), TEXT("Error!"), MB_ICONEXCLAMATION | MB_OK);
+        ::MessageBoxW(nullptr, TEXT("Window Registration Failed!"), TEXT("Error!"), MB_ICONEXCLAMATION | MB_OK);
         return false;
     }
 

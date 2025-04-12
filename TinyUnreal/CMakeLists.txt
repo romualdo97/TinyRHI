@@ -11,12 +11,7 @@ add_subdirectory(Engine/ApplicationCore)
 add_subdirectory(Engine/VulkanRHI)
 
 # Applications using TinyUnreal
-option(APPS_HELLO_WORLD "Compiles the HelloWorld application, which is a window, an a couple of images in screen" ON)
-if (APPS_HELLO_WORLD)
+option(APPS_HELLO_WINDOW "Compiles the HelloWindow application, which it is a just window" ON)
+if (APPS_HELLO_WINDOW)
     add_subdirectory(Apps/HelloWindow)
-endif ()
-
-option(APPS_TEMPORAL_PROJECT "Compiles the TemporalProject, just a main, nothing else" ON)
-if (APPS_TEMPORAL_PROJECT)
-    add_subdirectory(Apps/TemporalProject)
 endif ()

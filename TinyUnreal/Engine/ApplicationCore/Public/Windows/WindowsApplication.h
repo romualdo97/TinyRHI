@@ -22,15 +22,20 @@ public:
         const HICON IconHandle);
 
     /** Virtual destructor. */
-    ~FWindowsApplication() override;
+    virtual ~FWindowsApplication() override = default;
 
     /** Pop messages from the message queue assigned to the current thread https://learn.microsoft.com/en-us/windows/win32/winmsg/about-messages-and-message-queues */
-    void PumpMessages(const float TimeDelta) override;
+    virtual void PumpMessages(const float TimeDelta) override;
 
-    // GenericApplication overrides
-    std::shared_ptr<FGenericWindow> MakeWindow() override;
+    // =========================================================
+    // FGenericApplication interface
+    // =========================================================
 
-    void InitializeWindow(const std::shared_ptr<FGenericWindow>& Window,
+    /** Create a new Win32 window */
+    virtual std::shared_ptr<FGenericWindow> MakeWindow() override;
+
+    /** Initialize a new win32 window */
+    virtual void InitializeWindow(const std::shared_ptr<FGenericWindow>& Window,
         const std::shared_ptr<FGenericWindowDefinition>& InDefinition,
         const std::shared_ptr<FGenericWindow>& InParent,
         const bool bShowImmediately) override;
@@ -38,16 +43,16 @@ public:
 protected:
 
     /** Hidden constructor. */
-    MODULE_API FWindowsApplication(
+    FWindowsApplication(
         const HINSTANCE InstanceHandle,
         const HICON IconHandle);
 
 private:
     /** Windows callback for message processing (forwards messages to the FWindowsApplication instance). */
-    static MODULE_API LRESULT CALLBACK AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, LPARAM lParam);
 
     /** Registers the Windows class for windows and assigns the application instance and icon */
-    static MODULE_API bool RegisterWin32Class(
+    static bool RegisterWin32Class(
         const HINSTANCE HInstance,
         const HICON HIcon);
 
