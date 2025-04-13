@@ -1,4 +1,5 @@
-add_library(Core)
+add_library(Core
+        Private/Utf8String.cpp)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core INTERFACE cxx_std_20)
@@ -24,6 +25,7 @@ target_sources(
     Core
     PRIVATE
         Private/CoreGlobals.cpp
+        Private/Utf8String.cpp
 )
 
 # Make Win32 to use unicode APIs

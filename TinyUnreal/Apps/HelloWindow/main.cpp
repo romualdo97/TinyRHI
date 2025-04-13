@@ -1,4 +1,6 @@
-﻿#include "CoreGlobals.h"
+﻿#include <Utf8String.h>
+
+#include "CoreGlobals.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
@@ -19,12 +21,20 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
             .SupportsMinimize = true,
             .SupportsMaximize = true,
 
-            .Title = "Hello unicode ∃y ∀x ¬(x ≺ y)! 😀"
+            .Title = FUtf8String{"Hello unicode ∃y ∀x ¬(x ≺ y)! 😀😍🤪"}
         });
 }
 
 int main()
 {
+    FUtf8String MyString{"😀😍🤪!"};
+    std::u32string Utf32String = MyString.ToUTF32();
+    std::u16string Utf16String = MyString.ToUTF16();
+    std::wstring WideString = MyString.ToWideUTF16();
+    bool bIsMultiByte = MyString.IsMultiByte();
+    int32_t TotalBytes = MyString.Len();
+    int32_t CodePointsLen = MyString.CodePointsLen();
+
     std::shared_ptr<FGenericApplication> Application = FPlatformApplicationMisc::CreateApplication();
 
     std::shared_ptr<FGenericWindow> Window = Application->MakeWindow();

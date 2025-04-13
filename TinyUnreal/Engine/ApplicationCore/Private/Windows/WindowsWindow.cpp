@@ -1,20 +1,6 @@
 ﻿#include "Windows/WindowsWindow.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
 
-std::wstring ToWideString(const std::string& InString)
-{
-    std::wstring WideString;
-    WideString.reserve(InString.length() + 1);
-    MultiByteToWideChar(
-        CP_UTF8/* CodePage */,
-        0 /* Flags, must be 0 for UTF8 */,
-        InString.c_str() /* String to make wide */,
-        -1 /* Until null terminating character */,
-        WideString.data() /* Output data */,
-        static_cast<int>(InString.length()) + 1);
-    return WideString;
-}
-
 const TCHAR FWindowsWindow::AppWindowClass[] = TEXT("TinyEngineWindow");
 
 std::shared_ptr<FWindowsWindow> FWindowsWindow::Make()
@@ -36,17 +22,6 @@ void FWindowsWindow::Initialize(
 {
     Definition =  InDefinition;
     OwningApplication = &Application;
-
-    // uint32_t SmilyUtf8 = '😀';
-    // const uint8_t vSmilyUtf8[] = "😀";
-    const wchar_t SimlyUtf16Fun[] = L"😀";
-    //
-    // const char16_t CanBeUsed[] = L"2";
-    wchar_t vSmilyUtf16[3];
-    // std::wstring SmilyUtf16 = ToWideString("😀");
-    // vSmilyUtf16[0] = SmilyUtf16[0];
-    // vSmilyUtf16[1] = SmilyUtf16[1];
-    // vSmilyUtf16[2] = SmilyUtf16[2];
 
     // https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles
     uint32_t WindowStyle = WS_SYSMENU | WS_CAPTION;
@@ -76,7 +51,7 @@ void FWindowsWindow::Initialize(
     // Create the window. we only support W (USC-2) terminated functions
     HWnd = ::CreateWindowW(
         AppWindowClass,                             // Window class
-        ToWideString(Definition->Title).c_str(),    // Window text
+        Definition->Title.ToWideUTF16().c_str(),    // Window text
         WindowStyle,                                // Window style
 
         // Size and position
