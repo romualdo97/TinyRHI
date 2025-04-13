@@ -1,0 +1,3 @@
+﻿#include "Windows/Resource.h"
+
+IDI_AppIcon ICON "AppIcon.ico"

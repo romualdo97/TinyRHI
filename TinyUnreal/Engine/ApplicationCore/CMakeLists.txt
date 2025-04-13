@@ -1,4 +1,5 @@
-﻿add_library(ApplicationCore)
+﻿add_library(ApplicationCore
+        Public/Windows/Resource.h)
 
 target_link_libraries(ApplicationCore PUBLIC Core)
 if(BUILD_SHARED_LIBS)

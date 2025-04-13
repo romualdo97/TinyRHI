@@ -1,6 +1,7 @@
 ﻿#if BUILD_WINDOWS
 #include "Windows/WindowsApplication.h"
 #include "Windows/WindowsPlatformApplicationMisc.h"
+#include "Windows/Resource.h"
 
 std::shared_ptr<FGenericApplication> FWindowsPlatformApplicationMisc::CreateApplication()
 {
@@ -9,9 +10,10 @@ std::shared_ptr<FGenericApplication> FWindowsPlatformApplicationMisc::CreateAppl
     // and avoid creating a Win32 console for the exe
     HINSTANCE hInstance = GetModuleHandleW(nullptr);
 
-    // TODO: Handle icon creation
+    // https://ciprianf.hashnode.dev/win32-api-programming-using-resources
+    HICON hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_AppIcon));
 
-    return FWindowsApplication::CreateWindowsApplication(hInstance, nullptr);
+    return FWindowsApplication::CreateWindowsApplication(hInstance, hIcon);
 }
 
 void FWindowsPlatformApplicationMisc::RequestMinimize()

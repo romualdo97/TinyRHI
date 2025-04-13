@@ -1,4 +1,11 @@
-﻿add_executable(HelloWindow main.cpp)
+﻿add_executable(HelloWindow)
+
+target_sources(
+    HelloWindow
+    PRIVATE
+        HelloWindow.rc
+        main.cpp
+)
 
 # link dependencies
 target_link_libraries(HelloWindow PRIVATE ApplicationCore VulkanRHI)
