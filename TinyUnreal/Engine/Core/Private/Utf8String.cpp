@@ -2,39 +2,39 @@
 
 namespace
 {
-    enum class ENumOfUtf8Bytes : uint8_t
+    enum class EUtf8SequenceSize : uint8_t
     {
         One, Two, Three, Four, Invalid
     };
 
-    [[nodiscard]] ENumOfUtf8Bytes NumOfBytesForUtf8Sequence(const unsigned char& Utf8Char)
+    [[nodiscard]] EUtf8SequenceSize SizeOfUtf8Sequence(const unsigned char& Utf8Char)
     {
         // https://unicode.org/mail-arch/unicode-ml/y2003-m02/att-0467/01-The_Algorithm_to_Valide_an_UTF-8_String
         if (Utf8Char <= 0x7f) // 0b0111'1111
         {
-            return ENumOfUtf8Bytes::One;
+            return EUtf8SequenceSize::One;
         }
         else if (Utf8Char <= 0xbf) // 0b1011'1111
         {
-            return ENumOfUtf8Bytes::Invalid; // Not a leading UTF8 byte, possibly something went wrong reading previous sequences
+            return EUtf8SequenceSize::Invalid; // Not a leading UTF8 byte, possibly something went wrong reading previous sequences
         }
         else if (Utf8Char <= 0xdf) // 0b1101'1111
         {
-            return ENumOfUtf8Bytes::Two;
+            return EUtf8SequenceSize::Two;
         }
         else if (Utf8Char <= 0xef) // 0b1110'1111
         {
-            return ENumOfUtf8Bytes::Three;
+            return EUtf8SequenceSize::Three;
         }
         else if (Utf8Char <= 0xf7) // 0b1111'0111
         {
-            return ENumOfUtf8Bytes::Four;
+            return EUtf8SequenceSize::Four;
         }
 
         // Unicode 3.1 ruled out the five and six octets UTF-8 sequence as illegal although
         // previous standard / specification such as Unicode 3.0 and RFC 2279 allow the
         // five and six octets UTF-8 sequence. Therefore, we need to make sure those value are not in the UTF-8
-        return ENumOfUtf8Bytes::Invalid;
+        return EUtf8SequenceSize::Invalid;
     }
 
     [[nodiscard]] char32_t NextCodepointFromUtf8Sequence(const unsigned char*& Utf8Sequence)
@@ -44,14 +44,14 @@ namespace
             return 0;
         }
 
-        ENumOfUtf8Bytes NumOfBytes = NumOfBytesForUtf8Sequence(*Utf8Sequence);
-        if (NumOfBytes == ENumOfUtf8Bytes::Invalid)
+        EUtf8SequenceSize NumOfBytes = SizeOfUtf8Sequence(*Utf8Sequence);
+        if (NumOfBytes == EUtf8SequenceSize::Invalid)
         {
             return 0; // End processing
         }
 
         unsigned char FirstByte = *Utf8Sequence;
-        if (NumOfBytes == ENumOfUtf8Bytes::One)
+        if (NumOfBytes == EUtf8SequenceSize::One)
         {
             ++Utf8Sequence; // Point to the start of the next UTF8 sequence
             return FirstByte;
@@ -63,7 +63,7 @@ namespace
             return 0;
         }
 
-        if (NumOfBytes == ENumOfUtf8Bytes::Two)
+        if (NumOfBytes == EUtf8SequenceSize::Two)
         {
             ++Utf8Sequence; // Point to the start of the next UTF8 sequence
             return
@@ -77,7 +77,7 @@ namespace
             return 0;
         }
 
-        if (NumOfBytes == ENumOfUtf8Bytes::Three)
+        if (NumOfBytes == EUtf8SequenceSize::Three)
         {
             ++Utf8Sequence; // Point to the start of the next UTF8 sequence
             return
@@ -99,6 +99,90 @@ namespace
             ((ThirdByte         & 0b0011'1111) << 6)    |
              (FourthByte        & 0b0011'1111);
     }
+
+    [[nodiscard]] char32_t NextCodepointFromUtf16Sequence(const char16_t*& Utf16Sequence)
+    {
+        if (*Utf16Sequence == 0)
+        {
+            return 0;
+        }
+
+        // Is leading element of a surrogate pair?
+        char16_t FirstByte = *(Utf16Sequence);
+        if (FirstByte >= 0xD800 && FirstByte <= 0xDBFF)
+        {
+            char16_t SecondByte = *(++Utf16Sequence);
+            ++Utf16Sequence; // Point to the start of the next UTF16 sequence
+
+            return 0x1'0000 +
+                ((FirstByte & 0x3FF) << 10 |
+                 (SecondByte & 0x3FF));
+        }
+
+        ++Utf16Sequence; // Point to the start of the next UTF16 sequence
+        return FirstByte;
+    }
+
+    [[nodiscard]] std::string Utf32ToUtf8(const char32_t& Utf32Char)
+    {
+        std::string Utf8Character;
+        if (Utf32Char <= 0x7F) // 0b0111'1111
+        {
+            // 1 Byte
+            Utf8Character.push_back((char)Utf32Char);
+            return Utf8Character;
+        }
+        else if (Utf32Char <= 0x7FF) // 0b0111'1111'1111
+        {
+            // 2 bytes
+            // 0b110x’xxxx , 0b10xx’xxxx
+            unsigned char Byte1 = 0b1100'0000 | static_cast<unsigned char>(Utf32Char & 0b0001'1111 >> 6);
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            Utf8Character.push_back(static_cast<char>(Byte1));
+            Utf8Character.push_back(static_cast<char>(Byte2));
+            return Utf8Character;
+        }
+        else if (Utf32Char <= 0xFFFF) // 0b1111'1111'1111'1111
+        {
+            // 3 bytes
+            // 0b1110’xxxx , 0b10xx’xxxx , 0b10xx’xxxx
+            unsigned char Byte1 = 0b1110'0000 | static_cast<unsigned char>(Utf32Char & 0b0000'1111 >> 12);
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 6);
+            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            Utf8Character.push_back(static_cast<char>(Byte1));
+            Utf8Character.push_back(static_cast<char>(Byte2));
+            Utf8Character.push_back(static_cast<char>(Byte3));
+            return Utf8Character;
+        }
+        else if (Utf32Char <= 0x10FFFF) // 0b0001'0000'1111'1111'1111'1111
+        {
+            // 4 bytes
+            // 0b1111’0xxx , 0b10xx’xxxx , 0b10xx’xxxx , 0b10xx’xxxx
+            unsigned char Byte1 = 0b1111'0000 | static_cast<unsigned char>(Utf32Char & 0b0000'0111 >> 18);
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 12);
+            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 6);
+            unsigned char Byte4 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            Utf8Character.push_back(static_cast<char>(Byte1));
+            Utf8Character.push_back(static_cast<char>(Byte2));
+            Utf8Character.push_back(static_cast<char>(Byte3));
+            Utf8Character.push_back(static_cast<char>(Byte4));
+            return Utf8Character;
+        }
+
+        return Utf8Character;
+    }
+}
+
+FUtf8String FUtf8String::FromUtf16(const char16_t* Utf16Str)
+{
+    std::string Utf8Str;
+    while (*Utf16Str != 0)
+    {
+        char32_t Utf32Char = NextCodepointFromUtf16Sequence(Utf16Str);
+        std::string Utf8Char = Utf32ToUtf8(Utf32Char);
+        Utf8Str += Utf8Char;
+    }
+    return FUtf8String{Utf8Str.c_str()};
 }
 
 FUtf8String::FUtf8String(const char* Str)
@@ -146,7 +230,7 @@ const char* FUtf8String::operator*() const
     return Data.c_str();
 }
 
-std::u32string FUtf8String::ToUTF32() const
+std::u32string FUtf8String::ToUtf32() const
 {
     // UTF32: https://en.wikipedia.org/wiki/UTF-32
     // UTF8: https://en.wikipedia.org/wiki/UTF-8
@@ -175,7 +259,7 @@ std::u32string FUtf8String::ToUTF32() const
     return Utf32Output;
 }
 
-std::u16string FUtf8String::ToUTF16() const
+std::u16string FUtf8String::ToUtf16() const
 {
     // UTF8: https://en.wikipedia.org/wiki/UTF-8
     // UTF16: https://en.wikipedia.org/wiki/UTF-16
@@ -198,7 +282,7 @@ std::u16string FUtf8String::ToUTF16() const
         else
         {
             UnicodeCodePoint -= 0x1'0000;
-            char16_t HighSurrogate = 0xd800 + ((UnicodeCodePoint >> 10) & 0x3FF);
+            char16_t HighSurrogate = 0xd800 + ((UnicodeCodePoint >> 10) & 0x3FF); // 0x3FF == 0b0011'1111'1111
             char16_t LowSurrogate = 0xdc00 + (UnicodeCodePoint & 0x3FF);
             Utf16Output.push_back(HighSurrogate);
             Utf16Output.push_back(LowSurrogate);
@@ -208,21 +292,45 @@ std::u16string FUtf8String::ToUTF16() const
     return Utf16Output;
 }
 
-std::wstring FUtf8String::ToWideUTF16() const
+std::wstring FUtf8String::ToWide() const
 {
-    std::wstring WideUtf16Output;
+    std::wstring WideOutput;
     if (Len() == 0)
     {
-        return WideUtf16Output;
+        return WideOutput;
     }
 
-    std::u16string Utf16String = ToUTF16();
-    WideUtf16Output.reserve(Utf16String.size());
-    for (const char16_t& Char : Utf16String)
+    if constexpr (sizeof(wchar_t) == 4)
     {
-        WideUtf16Output.push_back(Char);
+        std::u32string Utf32String = ToUtf32();
+        WideOutput.reserve(Utf32String.size());
+        for (const char32_t& Char : Utf32String)
+        {
+            WideOutput.push_back(Char);
+        }
+        return WideOutput;
     }
-    return WideUtf16Output;
+    else if constexpr (sizeof(wchar_t) == 2)
+    {
+        std::u16string Utf16String = ToUtf16();
+        WideOutput.reserve(Utf16String.size());
+        for (const char16_t& Char : Utf16String)
+        {
+            WideOutput.push_back(Char);
+        }
+        return WideOutput;
+    }
+    else if constexpr (sizeof(wchar_t) == 1)
+    {
+        WideOutput.reserve(Data.size());
+        for (const char& Char : Data)
+        {
+            WideOutput.push_back(Char);
+        }
+        return WideOutput;
+    }
+
+    static_assert(sizeof(wchar_t) == 1 || sizeof(wchar_t) == 2 || sizeof(wchar_t) == 4, "Unexpected wchar_t size");
 }
 
 const unsigned char* FUtf8String::GetRawData() const

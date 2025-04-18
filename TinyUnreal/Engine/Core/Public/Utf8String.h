@@ -8,6 +8,9 @@
 class FUtf8String
 {
 public:
+    /** Create a UTF8 string from a UTF16 string */
+    static FUtf8String FromUtf16(const char16_t* Str);
+
     /** Construct a UTF-8 string */
     explicit FUtf8String(const char* Str);
 
@@ -17,25 +20,26 @@ public:
     /** Num of Unicode codepoints */
     [[nodiscard]] int32_t CodePointsLen() const;
 
-    /** If true, then this string contains codepoints outside the ASCII range i.e. [0, 127] */
+    /** If true, then this string contains codepoints outside the ASCII range i.e. [0, 127] which require multiple byts to be encoded */
     [[nodiscard]] bool IsMultiByte() const;
 
     /** Null terminated UTF8 string */
     [[nodiscard]] const char* operator*() const;
 
     /** Converts to a string of UTF32 or USC4, where each element is equivalent to a Unicode codepoint */
-    [[nodiscard]] std::u32string ToUTF32() const;
+    [[nodiscard]] std::u32string ToUtf32() const;
 
     /** Converts to a string of UTF16 */
-    [[nodiscard]] std::u16string ToUTF16() const;
+    [[nodiscard]] std::u16string ToUtf16() const;
 
     /**
-     * Returns the UTF16 representation of this string in a wchar_t,
+     * Returns the UTF16 representation of this string if the platform size of wchar_t is 2,
+     * Returns the UTF32 representation of this string if the platform size of wchar_t is 4,
      * this is mostly intended for usage in some APIs that require it like Win32,
      * but it's not safe in a cross-platform environment as the size can be different,
      * e.g. 2 bytes in Win, 4 bytes in Unix, so avoid as much as possible unless you know what you're doing.
      */
-    [[nodiscard]] std::wstring ToWideUTF16() const;
+    [[nodiscard]] std::wstring ToWide() const;
 
 private:
     /** The data as an unsigned char for bitwise manipulation */

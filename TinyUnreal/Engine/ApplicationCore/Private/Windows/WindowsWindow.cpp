@@ -51,7 +51,7 @@ void FWindowsWindow::Initialize(
     // Create the window. we only support W (USC-2) terminated functions
     HWnd = ::CreateWindowW(
         AppWindowClass,                             // Window class
-        Definition->Title.ToWideUTF16().c_str(),    // Window text
+        Definition->Title.ToWide().c_str(),    // Window text
         WindowStyle,                                // Window style
 
         // Size and position
