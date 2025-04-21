@@ -8,6 +8,12 @@
 class FUtf8String
 {
 public:
+    /** Create a UTF8 string from a UTF8, UTF16 or UTF32 string depending on if size of wchar_t is 1, 2 or 4 bytes respectively */
+    static FUtf8String FromWide(const wchar_t* Str);
+
+    /** Create a UTF8 string from a UTF32 string */
+    static FUtf8String FromUtf32(const char32_t* Str);
+
     /** Create a UTF8 string from a UTF16 string */
     static FUtf8String FromUtf16(const char16_t* Str);
 

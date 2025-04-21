@@ -123,7 +123,7 @@ namespace
         return FirstByte;
     }
 
-    [[nodiscard]] std::string Utf32ToUtf8(const char32_t& Utf32Char)
+    [[nodiscard]] std::string Utf32ToUtf8(const char32_t Utf32Char)
     {
         std::string Utf8Character;
         if (Utf32Char <= 0x7F) // 0b0111'1111
@@ -171,6 +171,37 @@ namespace
 
         return Utf8Character;
     }
+}
+
+#define ASSERT_WCHAR_SIZE() static_assert(sizeof(wchar_t) == 1 || sizeof(wchar_t) == 2 || sizeof(wchar_t) == 4, "Unexpected wchar_t size")
+
+FUtf8String FUtf8String::FromWide(const wchar_t* Str)
+{
+    ASSERT_WCHAR_SIZE();
+    if constexpr (sizeof(wchar_t) == 4)
+    {
+        return FromUtf32(reinterpret_cast<const char32_t*>(Str));
+    }
+    else if constexpr (sizeof(wchar_t) == 2)
+    {
+        return FromUtf16(reinterpret_cast<const char16_t*>(Str));
+    }
+    else if constexpr (sizeof(wchar_t) == 1)
+    {
+        return FUtf8String{reinterpret_cast<const char*>(Str)};
+    }
+}
+
+FUtf8String FUtf8String::FromUtf32(const char32_t* Utf32Str)
+{
+    std::string Utf8Str;
+    while (*Utf32Str != 0)
+    {
+        std::string Utf8Char = Utf32ToUtf8(*Utf32Str);
+        ++Utf32Str;
+        Utf8Str += Utf8Char;
+    }
+    return FUtf8String{Utf8Str.c_str()};
 }
 
 FUtf8String FUtf8String::FromUtf16(const char16_t* Utf16Str)
@@ -294,6 +325,7 @@ std::u16string FUtf8String::ToUtf16() const
 
 std::wstring FUtf8String::ToWide() const
 {
+    ASSERT_WCHAR_SIZE();
     std::wstring WideOutput;
     if (Len() == 0)
     {
@@ -329,8 +361,6 @@ std::wstring FUtf8String::ToWide() const
         }
         return WideOutput;
     }
-
-    static_assert(sizeof(wchar_t) == 1 || sizeof(wchar_t) == 2 || sizeof(wchar_t) == 4, "Unexpected wchar_t size");
 }
 
 const unsigned char* FUtf8String::GetRawData() const
