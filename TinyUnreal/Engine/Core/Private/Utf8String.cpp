@@ -129,15 +129,15 @@ namespace
         if (Utf32Char <= 0x7F) // 0b0111'1111
         {
             // 1 Byte
-            Utf8Character.push_back((char)Utf32Char);
+            Utf8Character.push_back(static_cast<char>(Utf32Char));
             return Utf8Character;
         }
         else if (Utf32Char <= 0x7FF) // 0b0111'1111'1111
         {
             // 2 bytes
             // 0b110x’xxxx , 0b10xx’xxxx
-            unsigned char Byte1 = 0b1100'0000 | static_cast<unsigned char>(Utf32Char & 0b0001'1111 >> 6);
-            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            unsigned char Byte1 = 0b1100'0000 | static_cast<unsigned char>(Utf32Char >> 6)  & 0b0001'1111;
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char)       & 0b0011'1111;
             Utf8Character.push_back(static_cast<char>(Byte1));
             Utf8Character.push_back(static_cast<char>(Byte2));
             return Utf8Character;
@@ -146,9 +146,9 @@ namespace
         {
             // 3 bytes
             // 0b1110’xxxx , 0b10xx’xxxx , 0b10xx’xxxx
-            unsigned char Byte1 = 0b1110'0000 | static_cast<unsigned char>(Utf32Char & 0b0000'1111 >> 12);
-            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 6);
-            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            unsigned char Byte1 = 0b1110'0000 | static_cast<unsigned char>(Utf32Char >> 12) & 0b0000'1111;
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char >> 6)  & 0b0011'1111;
+            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char)       & 0b0011'1111;
             Utf8Character.push_back(static_cast<char>(Byte1));
             Utf8Character.push_back(static_cast<char>(Byte2));
             Utf8Character.push_back(static_cast<char>(Byte3));
@@ -158,10 +158,10 @@ namespace
         {
             // 4 bytes
             // 0b1111’0xxx , 0b10xx’xxxx , 0b10xx’xxxx , 0b10xx’xxxx
-            unsigned char Byte1 = 0b1111'0000 | static_cast<unsigned char>(Utf32Char & 0b0000'0111 >> 18);
-            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 12);
-            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111 >> 6);
-            unsigned char Byte4 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char & 0b0011'1111);
+            unsigned char Byte1 = 0b1111'0000 | static_cast<unsigned char>(Utf32Char >> 18) & 0b0000'0111;
+            unsigned char Byte2 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char >> 12) & 0b0011'1111;
+            unsigned char Byte3 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char >> 6)  & 0b0011'1111;
+            unsigned char Byte4 = 0b1000'0000 | static_cast<unsigned char>(Utf32Char)       & 0b0011'1111;
             Utf8Character.push_back(static_cast<char>(Byte1));
             Utf8Character.push_back(static_cast<char>(Byte2));
             Utf8Character.push_back(static_cast<char>(Byte3));

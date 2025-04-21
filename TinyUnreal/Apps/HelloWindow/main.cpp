@@ -27,18 +27,23 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
 
 int main()
 {
-    FUtf8String MyString{"😀😍🤪!"};
-    std::u32string Utf32String = MyString.ToUtf32();
-    std::u16string Utf16String = MyString.ToUtf16();
-    std::wstring WideString = MyString.ToWide();
-    bool bIsMultiByte = MyString.IsMultiByte();
-    int32_t TotalBytes = MyString.Len();
-    int32_t CodePointsLen = MyString.CodePointsLen();
+    {
+        FUtf8String Utf16ToUtf8 = FUtf8String::FromUtf16(u"Hello World! ñ 😀😍🤪");
+        std::u32string Utf32String = Utf16ToUtf8.ToUtf32();
+    }
+
+    {
+        FUtf8String MyString{"😀😍🤪!"};
+        std::u32string Utf32String = MyString.ToUtf32();
+        std::u16string Utf16String = MyString.ToUtf16();
+        std::wstring WideString = MyString.ToWide();
+        bool bIsMultiByte = MyString.IsMultiByte();
+        int32_t TotalBytes = MyString.Len();
+        int32_t CodePointsLen = MyString.CodePointsLen();
+    }
 
     std::shared_ptr<FGenericApplication> Application = FPlatformApplicationMisc::CreateApplication();
-
     std::shared_ptr<FGenericWindow> Window = Application->MakeWindow();
-
     Application->InitializeWindow(
         Window, // Window
         MakeDefaultDefinition(), // InDefinition
