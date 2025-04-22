@@ -1,4 +1,6 @@
 ﻿#include <Utf8String.h>
+#include <Misc/CommandLine.h>
+#include <Misc/Parse.h>
 
 #include "CoreGlobals.h"
 #include "GenericPlatform/GenericApplication.h"
@@ -25,8 +27,22 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
         });
 }
 
-int main()
+int main(int32_t ArgCount, char** Args)
 {
+    {
+        // -HelloWorld -Another=Example -Why=\"Not this\"
+        FCommandLine::InitializeFromMain(ArgCount, Args);
+
+        bool bHasHelloWorld = false;
+        FParse::Value(FCommandLine::Get(), FUtf8String{"-HelloWorld"}, bHasHelloWorld);
+
+        FUtf8String Another{""};
+        FParse::Value(FCommandLine::Get(), FUtf8String{"-Another"}, Another);
+
+        FUtf8String Why{""};
+        FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
+    }
+
     {
         FUtf8String Utf16ToUtf8 = FUtf8String::FromUtf16(u"Hello World! ñ 😀😍🤪");
         std::u32string Utf32String = Utf16ToUtf8.ToUtf32();

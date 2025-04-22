@@ -261,6 +261,11 @@ const char* FUtf8String::operator*() const
     return Data.c_str();
 }
 
+const std::string& FUtf8String::GetString() const
+{
+    return Data;
+}
+
 std::u32string FUtf8String::ToUtf32() const
 {
     // UTF32: https://en.wikipedia.org/wiki/UTF-32

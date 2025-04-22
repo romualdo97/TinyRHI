@@ -32,6 +32,9 @@ public:
     /** Null terminated UTF8 string */
     [[nodiscard]] const char* operator*() const;
 
+    /** Inner string that contains the UTF8 characters */
+    [[nodiscard]] const std::string& GetString() const;
+
     /** Converts to a string of UTF32 or USC4, where each element is equivalent to a Unicode codepoint */
     [[nodiscard]] std::u32string ToUtf32() const;
 
