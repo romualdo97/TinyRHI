@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <cstdint>
 #include <string>
+#include <vector>
 
 /**
 * UTF-8 encoded string
@@ -16,6 +17,12 @@ public:
 
     /** Create a UTF8 string from a UTF16 string */
     static FUtf8String FromUtf16(const char16_t* Str);
+
+    /** Default constructor */
+    FUtf8String() = default;
+
+    /** construct from a cpp string, assumed to be UTF-8 */
+    explicit FUtf8String(std::string&& Str);
 
     /** Construct a UTF-8 string */
     explicit FUtf8String(const char* Str);
@@ -49,6 +56,9 @@ public:
      * e.g. 2 bytes in Win, 4 bytes in Unix, so avoid as much as possible unless you know what you're doing.
      */
     [[nodiscard]] std::wstring ToWide() const;
+
+    /** Split the string by a delimiter */
+    [[nodiscard]] std::vector<FUtf8String> Split(const FUtf8String& Delimiter) const;
 
 private:
     /** The data as an unsigned char for bitwise manipulation */

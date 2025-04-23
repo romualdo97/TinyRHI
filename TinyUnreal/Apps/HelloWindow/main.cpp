@@ -1,4 +1,6 @@
 ﻿#include <Utf8String.h>
+#include <Logging/Log.h>
+#include <Logging/Log.h>
 #include <Misc/CommandLine.h>
 #include <Misc/Parse.h>
 
@@ -41,6 +43,14 @@ int main(int32_t ArgCount, char** Args)
 
         FUtf8String Why{""};
         FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
+    }
+
+    {
+        FLogger::Initialize();
+
+        FLogCategoryId HelloWindowsLog = FLogger::GetCategory(FUtf8String("HelloWindows"));
+        TINY_LOG(HelloWindowsLog, ELogVerbosity::NoLogging, "No Hello World!\n");
+        TINY_LOG(HelloWindowsLog, ELogVerbosity::Log, "Hello World!\n");
     }
 
     {

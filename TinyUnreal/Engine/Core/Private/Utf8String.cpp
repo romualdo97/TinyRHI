@@ -216,6 +216,10 @@ FUtf8String FUtf8String::FromUtf16(const char16_t* Utf16Str)
     return FUtf8String{Utf8Str.c_str()};
 }
 
+FUtf8String::FUtf8String(std::string&& Str)
+    : Data(std::move(Str))
+{}
+
 FUtf8String::FUtf8String(const char* Str)
     : Data(Str)
 {}
@@ -366,6 +370,20 @@ std::wstring FUtf8String::ToWide() const
         }
         return WideOutput;
     }
+}
+
+std::vector<FUtf8String> FUtf8String::Split(const FUtf8String& Delimiter) const
+{
+    std::vector<FUtf8String> Tokens;
+    size_t Last = 0, Next = 0;
+    while ((Next = Data.find(Delimiter.Data, Last)) != std::string::npos)
+    {
+        Tokens.emplace_back(Data.substr(Last, Next - Last));
+        Last = Next + 1;
+    }
+
+    Tokens.emplace_back(Data.substr(Last));
+    return Tokens;
 }
 
 const unsigned char* FUtf8String::GetRawData() const
