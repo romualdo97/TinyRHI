@@ -48,9 +48,10 @@ int main(int32_t ArgCount, char** Args)
     {
         FLogger::Initialize();
 
-        FLogCategoryId HelloWindowsLog = FLogger::GetCategory(FUtf8String("HelloWindows"));
-        TINY_LOG(HelloWindowsLog, ELogVerbosity::NoLogging, "No Hello World!\n");
-        TINY_LOG(HelloWindowsLog, ELogVerbosity::Log, "Hello World!\n");
+        FLogCategoryId HelloWindowLog = FLogger::GetCategory(FUtf8String("HelloWindow"));
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Error, "Hello Error!\n");
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Log, "Hello Log\n");
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Verbose, "Hello Verbose\n");
     }
 
     {

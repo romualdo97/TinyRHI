@@ -11,7 +11,9 @@ using FLogCategoryId = uint32_t;
 enum class ELogVerbosity : uint8_t
 {
     NoLogging = 0,
+    Error,
     Log,
+    Verbose,
     Num
 };
 
@@ -43,7 +45,14 @@ private:
 #define TINY_LOG(CategoryId, Verbosity, Format, ...)    \
     if (FLogger::CanPrint(CategoryId, Verbosity))       \
     {                                                   \
-        printf(Format, ##__VA_ARGS__);                  \
+        if (Verbosity == ELogVerbosity::Error)          \
+        {                                               \
+            fprintf(stderr, Format, ##__VA_ARGS__);     \
+        }                                               \
+        else                                            \
+        {                                               \
+            printf(Format, ##__VA_ARGS__);              \
+        }                                               \
     }
 #else // ENABLE_TINY_LOGGING
 #define TINY_LOG(...)

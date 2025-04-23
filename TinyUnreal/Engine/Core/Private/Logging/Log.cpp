@@ -1,7 +1,5 @@
 ﻿#include "Logging/Log.h"
-
-#include <assert.h>
-
+#include <cassert>
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -11,8 +9,12 @@ FUtf8String LexToString(const ELogVerbosity Verbosity)
     {
         case ELogVerbosity::NoLogging:
             return FUtf8String("NoLogging");
+        case ELogVerbosity::Error:
+            return FUtf8String("Error");
         case ELogVerbosity::Log:
             return FUtf8String("Log");
+        case ELogVerbosity::Verbose:
+            return FUtf8String("Verbose");
         case ELogVerbosity::Num:
             return FUtf8String("Unknown");
     }
@@ -27,9 +29,19 @@ ELogVerbosity StringToLex(const FUtf8String& Verbosity)
         return ELogVerbosity::NoLogging;
     }
 
+    if (Verbosity.GetString() == "Error")
+    {
+        return ELogVerbosity::Error;
+    }
+
     if (Verbosity.GetString() == "Log")
     {
         return ELogVerbosity::Log;
+    }
+
+    if (Verbosity.GetString() == "Verbose")
+    {
+        return ELogVerbosity::Verbose;
     }
 
     assert(false);
@@ -107,7 +119,7 @@ bool FLogger::CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verb
     {
         return false; // Category not found
     }
-
+    
     if (Verbosity == ELogVerbosity::NoLogging || FoundIterator->second.Verbosity == ELogVerbosity::NoLogging)
     {
         return false;
