@@ -1,4 +1,5 @@
-﻿#include <Utf8String.h>
+﻿#include <thread>
+#include <Utf8String.h>
 #include <Logging/Log.h>
 #include <Logging/Log.h>
 #include <Misc/CommandLine.h>
@@ -8,6 +9,7 @@
 #include "GenericPlatform/GenericApplication.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
+#include "HAL/PlatformTLS.h"
 #include "HAL/PlatformApplicationMisc.h"
 
 std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
@@ -31,6 +33,7 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
 
 int main(int32_t ArgCount, char** Args)
 {
+    // Command line
     {
         // -HelloWorld -Another=Example -Why=\"Not this\"
         FCommandLine::InitializeFromMain(ArgCount, Args);
@@ -45,6 +48,7 @@ int main(int32_t ArgCount, char** Args)
         FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
     }
 
+    // Logger
     {
         FLogger::Initialize();
 
@@ -54,11 +58,55 @@ int main(int32_t ArgCount, char** Args)
         TINY_LOG(HelloWindowLog, ELogVerbosity::Verbose, "Hello Verbose\n");
     }
 
+    // Thread local storage
+    {
+        FLogCategoryId HelloWindowLog = FLogger::GetCategory(FUtf8String("HelloWindow"));
+        TINY_LOG(
+            HelloWindowLog,
+            ELogVerbosity::Log,
+            "ThreadId (%d) | std::thread_id (%llu)\n",
+            FPlatformTLS::GetCurrentThreadId(),
+            std::hash<std::thread::id>{}(std::this_thread::get_id()));
+
+        uint32_t TlsIndex = FPlatformTLS::AllocTlsSlot();
+        FPlatformTLS::SetTlsValue(TlsIndex, (void*)4);
+        TINY_LOG(
+            HelloWindowLog,
+            ELogVerbosity::Log,
+            "TLS Index (%d) at Thread Id (%d) has value (%p)\n",
+            TlsIndex,
+            FPlatformTLS::GetCurrentThreadId(),
+            FPlatformTLS::GetTlsValue(TlsIndex));
+
+        std::thread Thread([TlsIndex, HelloWindowLog]()
+        {
+            TINY_LOG(
+                HelloWindowLog,
+                ELogVerbosity::Log,
+                "Another ThreadId (%d) | std::thread_id (%llu)\n",
+                FPlatformTLS::GetCurrentThreadId(),
+                std::hash<std::thread::id>{}(std::this_thread::get_id()));
+
+            FPlatformTLS::SetTlsValue(TlsIndex, (void*)7);
+            TINY_LOG(
+                HelloWindowLog,
+                ELogVerbosity::Log,
+                "TLS Index (%d) at Thread Id (%d) has value (%p)\n",
+                TlsIndex,
+                FPlatformTLS::GetCurrentThreadId(),
+                FPlatformTLS::GetTlsValue(TlsIndex));
+        });
+        Thread.join();
+        FPlatformTLS::FreeTlsSlot(TlsIndex);
+    }
+
+    // UTF16 to UTF32
     {
         FUtf8String Utf16ToUtf8 = FUtf8String::FromUtf16(u"Hello World! ñ 😀😍🤪");
         std::u32string Utf32String = Utf16ToUtf8.ToUtf32();
     }
 
+    // UTF8 to UTF32, UTF16 and wchar_t
     {
         FUtf8String MyString{"😀😍🤪!"};
         std::u32string Utf32String = MyString.ToUtf32();
@@ -69,17 +117,20 @@ int main(int32_t ArgCount, char** Args)
         int32_t CodePointsLen = MyString.CodePointsLen();
     }
 
-    std::shared_ptr<FGenericApplication> Application = FPlatformApplicationMisc::CreateApplication();
-    std::shared_ptr<FGenericWindow> Window = Application->MakeWindow();
-    Application->InitializeWindow(
-        Window, // Window
-        MakeDefaultDefinition(), // InDefinition
-        nullptr, // InParent
-        true); // bShowImmediately
-
-    while (!IsEngineExitRequested())
+    // Basic window
     {
-        FPlatformApplicationMisc::PumpMessages(true);
+        std::shared_ptr<FGenericApplication> Application = FPlatformApplicationMisc::CreateApplication();
+        std::shared_ptr<FGenericWindow> Window = Application->MakeWindow();
+        Application->InitializeWindow(
+            Window, // Window
+            MakeDefaultDefinition(), // InDefinition
+            nullptr, // InParent
+            true); // bShowImmediately
+
+        while (!IsEngineExitRequested())
+        {
+            FPlatformApplicationMisc::PumpMessages(true);
+        }
     }
 
     return 0;

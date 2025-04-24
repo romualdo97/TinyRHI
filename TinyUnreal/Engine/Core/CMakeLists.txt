@@ -11,7 +11,7 @@ if(BUILD_TINY_LOGGING)
         PRIVATE ENABLE_TINY_LOGGING
         INTERFACE ENABLE_TINY_LOGGING
     )
-endif ()
+endif()
 
 if(BUILD_SHARED_LIBS)
     target_compile_definitions(Core PRIVATE BUILD_SHARED_LIBS EXPORT_SHARED_LIB)
@@ -45,6 +45,14 @@ target_sources(
 # Make Win32 to use unicode APIs
 # https://www.codeproject.com/Articles/2995/The-Complete-Guide-to-Cplusplus-Strings-Part-I-Win
 if(BUILD_WINDOWS)
-    target_compile_definitions(Core INTERFACE BUILD_WINDOWS UNICODE _UNICODE)
+    target_compile_definitions(Core
+        PRIVATE     BUILD_WINDOWS UNICODE _UNICODE
+        INTERFACE   BUILD_WINDOWS UNICODE _UNICODE
+    )
+    target_sources(
+        Core
+        PRIVATE
+        Private/Windows/WindowsPlatformTLS.cpp
+    )
 endif()
 

@@ -11,6 +11,8 @@ void FCommandLine::InitializeFromMain(int32_t ArgCount, char** Args)
         CommandLine.append(Args[Index]);
         CommandLine.append(" ");
     }
+
+    // Assume that console arg is an UTF8 encoded string
     Set(FUtf8String{CommandLine.c_str()});
 }
 

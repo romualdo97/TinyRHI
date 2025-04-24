@@ -107,6 +107,11 @@ FLogCategoryId FLogger::GetCategory(const FUtf8String& CategoryName)
     return IdGenerator;
 }
 
+const char* FLogger::GetCategoryName(FLogCategoryId CategoryId)
+{
+    return LogCategories[CategoryId].Name.GetString().c_str();
+}
+
 bool FLogger::CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity)
 {
     if (!bIsEnabled)

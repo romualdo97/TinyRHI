@@ -34,7 +34,9 @@ struct FLogger
 {
     static void Initialize();
     static FLogCategoryId GetCategory(const FUtf8String& CategoryName);
+    static const char* GetCategoryName(FLogCategoryId);
     static bool CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity);
+
 
 private:
     static bool bIsEnabled;
@@ -42,17 +44,24 @@ private:
 };
 
 #if ENABLE_TINY_LOGGING
-#define TINY_LOG(CategoryId, Verbosity, Format, ...)    \
-    if (FLogger::CanPrint(CategoryId, Verbosity))       \
-    {                                                   \
-        if (Verbosity == ELogVerbosity::Error)          \
-        {                                               \
-            fprintf(stderr, Format, ##__VA_ARGS__);     \
-        }                                               \
-        else                                            \
-        {                                               \
-            printf(Format, ##__VA_ARGS__);              \
-        }                                               \
+#define TINY_LOG(CategoryId, Verbosity, Format, ...)                        \
+    if (FLogger::CanPrint(CategoryId, Verbosity))                           \
+    {                                                                       \
+        const char* CategoryName = FLogger::GetCategoryName(CategoryId);    \
+        if (Verbosity == ELogVerbosity::Error)                              \
+        {                                                                   \
+            fprintf(stderr, "[");                                           \
+            fprintf(stderr, CategoryName);                                  \
+            fprintf(stderr, "] ");                                          \
+            fprintf(stderr, Format, ##__VA_ARGS__);                         \
+        }                                                                   \
+        else                                                                \
+        {                                                                   \
+            printf("[");                                                    \
+            printf(CategoryName);                                           \
+            printf("] ");                                                   \
+            printf(Format, ##__VA_ARGS__);                                  \
+        }                                                                   \
     }
 #else // ENABLE_TINY_LOGGING
 #define TINY_LOG(...)
