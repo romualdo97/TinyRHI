@@ -1,7 +1,8 @@
 ﻿#include "Windows/WindowsApplication.h"
 #include "Windows/WindowsWindow.h"
-#include <CoreGlobals.h>
-#include <iostream>
+#include "CoreGlobals.h"
+#include "Logging/Log.h"
+#include "ApplicationCoreLogs.h"
 
 std::shared_ptr<FWindowsApplication> FWindowsApplication::CreateWindowsApplication(
     const HINSTANCE InstanceHandle,
@@ -61,14 +62,14 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
     {
         case WM_CLOSE:
         {
-            std::cout << "Close bypassed\n";
+            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Close bypassed");
             RequestEngineExit();
             return 0;
         }
 
         case WM_DESTROY:
         {
-            std::cout << "Destroying window\n";
+            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Destroying window");
 
             // https://stackoverflow.com/questions/3155782/what-is-the-difference-between-wm-quit-wm-close-and-wm-destroy-in-a-windows-pr
             // Make the next GetMessage or PeekMessage to return 0 or false and the WM_QUIT event
@@ -93,7 +94,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         {
             const int32_t NewWidth = LOWORD(lParam);
             const int32_t NewHeight = HIWORD(lParam);
-            std::cout << "WasMinimized: " << std::endl;
+            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Was minimized");
             return 0;
         }
 
@@ -106,7 +107,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         {
             if (wParam == VK_ESCAPE)
             {
-                std::cout << "Scape pressed" << std::endl;
+                TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Scape pressed");
             }
             return 0;
         }

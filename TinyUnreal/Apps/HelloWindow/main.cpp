@@ -53,9 +53,9 @@ int main(int32_t ArgCount, char** Args)
         FLogger::Initialize();
 
         FLogCategoryId HelloWindowLog = FLogger::GetCategory(FUtf8String("HelloWindow"));
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Error, "Hello Error!\n");
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Log, "Hello Log\n");
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Verbose, "Hello Verbose\n");
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Error, "Hello Error!");
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Log, "Hello Log");
+        TINY_LOG(HelloWindowLog, ELogVerbosity::Verbose, "Hello Verbose");
     }
 
     // Thread local storage
@@ -64,7 +64,7 @@ int main(int32_t ArgCount, char** Args)
         TINY_LOG(
             HelloWindowLog,
             ELogVerbosity::Log,
-            "ThreadId (%d) | std::thread_id (%llu)\n",
+            "ThreadId (%d) | std::thread_id (%llu)",
             FPlatformTLS::GetCurrentThreadId(),
             std::hash<std::thread::id>{}(std::this_thread::get_id()));
 
@@ -73,7 +73,7 @@ int main(int32_t ArgCount, char** Args)
         TINY_LOG(
             HelloWindowLog,
             ELogVerbosity::Log,
-            "TLS Index (%d) at Thread Id (%d) has value (%p)\n",
+            "TLS Index (%d) at Thread Id (%d) has value (%p)",
             TlsIndex,
             FPlatformTLS::GetCurrentThreadId(),
             FPlatformTLS::GetTlsValue(TlsIndex));
@@ -83,7 +83,7 @@ int main(int32_t ArgCount, char** Args)
             TINY_LOG(
                 HelloWindowLog,
                 ELogVerbosity::Log,
-                "Another ThreadId (%d) | std::thread_id (%llu)\n",
+                "Another ThreadId (%d) | std::thread_id (%llu)",
                 FPlatformTLS::GetCurrentThreadId(),
                 std::hash<std::thread::id>{}(std::this_thread::get_id()));
 
@@ -91,7 +91,7 @@ int main(int32_t ArgCount, char** Args)
             TINY_LOG(
                 HelloWindowLog,
                 ELogVerbosity::Log,
-                "TLS Index (%d) at Thread Id (%d) has value (%p)\n",
+                "TLS Index (%d) at Thread Id (%d) has value (%p)",
                 TlsIndex,
                 FPlatformTLS::GetCurrentThreadId(),
                 FPlatformTLS::GetTlsValue(TlsIndex));

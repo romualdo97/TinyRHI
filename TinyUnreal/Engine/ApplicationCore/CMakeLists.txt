@@ -19,6 +19,7 @@ target_sources(
         Private/GenericPlatform/GenericApplication.cpp
         Private/GenericPlatform/GenericPlatformApplicationMisc.cpp
         Private/GenericPlatform/GenericWindow.cpp
+        Private/ApplicationCoreLogs.cpp
 )
 
 if(BUILD_WINDOWS)

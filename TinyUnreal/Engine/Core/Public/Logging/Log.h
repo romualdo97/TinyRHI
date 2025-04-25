@@ -48,20 +48,12 @@ private:
     if (FLogger::CanPrint(CategoryId, Verbosity))                           \
     {                                                                       \
         const char* CategoryName = FLogger::GetCategoryName(CategoryId);    \
-        if (Verbosity == ELogVerbosity::Error)                              \
-        {                                                                   \
-            fprintf(stderr, "[");                                           \
-            fprintf(stderr, CategoryName);                                  \
-            fprintf(stderr, "] ");                                          \
-            fprintf(stderr, Format, ##__VA_ARGS__);                         \
-        }                                                                   \
-        else                                                                \
-        {                                                                   \
-            printf("[");                                                    \
-            printf(CategoryName);                                           \
-            printf("] ");                                                   \
-            printf(Format, ##__VA_ARGS__);                                  \
-        }                                                                   \
+        auto Output = Verbosity == ELogVerbosity::Error ? stderr : stdout;  \
+        fprintf(Output, "[");                                               \
+        fprintf(Output, CategoryName);                                      \
+        fprintf(Output, "] ");                                              \
+        fprintf(Output, Format, ##__VA_ARGS__);                             \
+        fprintf(Output, "\n");                                              \
     }
 #else // ENABLE_TINY_LOGGING
 #define TINY_LOG(...)
