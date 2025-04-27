@@ -1,0 +1,34 @@
+﻿#pragma once
+#ifdef BUILD_WINDOWS
+#include "GenericPlatform/GenericPlatformMemory.h"
+
+/**
+ * Interacts with Win32 memory functions
+ */
+struct FWindowsPlatformMemory : public FGenericPlatformMemory
+{
+    /**
+     * @return platform specific memory constants.
+     */
+    static const FPlatformMemoryConstants& GetConstants();
+
+    /**
+     * Allocates pages from the OS.
+     *
+     * @param Size Size to allocate, not necessarily aligned
+     *
+     * @return OS allocated pointer for use by binned allocator
+     */
+    static void* BinnedAllocFromOS(size_t Size);
+
+    /**
+     * Returns pages allocated by BinnedAllocFromOS to the OS.
+     *
+     * @param Ptr pointer previously returned from BinnedAllocFromOS
+     * @param Size size of the allocation previously passed to BinnedAllocFromOS
+     */
+    static void BinnedFreeToOS(void* Ptr, size_t Size);
+};
+
+typedef FWindowsPlatformMemory FPlatformMemory;
+#endif // BUILD_WINDOWS

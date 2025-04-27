@@ -2,4 +2,4 @@
 
 #include "Logging/Log.h"
 
-extern FLogCategoryId ApplicationCoreLog;
+extern FLogCategoryId LogApplicationCore;

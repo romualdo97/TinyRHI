@@ -35,11 +35,13 @@ target_sources(
 target_sources(
     Core
     PRIVATE
+        Private/CoreLogs.cpp
         Private/CoreGlobals.cpp
         Private/Utf8String.cpp
         Private/Misc/CommandLine.cpp
         Private/Misc/Parse.cpp
         Private/Logging/Log.cpp
+        Private/GenericPlatform/GenericPlatformMemory.cpp
 )
 
 # Make Win32 to use unicode APIs
@@ -52,7 +54,8 @@ if(BUILD_WINDOWS)
     target_sources(
         Core
         PRIVATE
-        Private/Windows/WindowsPlatformTLS.cpp
+            Private/Windows/WindowsPlatformTLS.cpp
+            Private/Windows/WindowsPlatformMemory.cpp
     )
 endif()
 

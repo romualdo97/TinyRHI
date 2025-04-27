@@ -1,16 +1,20 @@
 ﻿#include <thread>
-#include <Utf8String.h>
-#include <Logging/Log.h>
-#include <Logging/Log.h>
-#include <Misc/CommandLine.h>
-#include <Misc/Parse.h>
-
 #include "CoreGlobals.h"
+#include "Utf8String.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
-#include "HAL/PlatformTLS.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "HAL/PlatformMemory.h"
+#include "HAL/PlatformTLS.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Logging/Log.h"
+
+namespace
+{
+    FLogCategoryId LogHelloWindow = FLogger::GetCategory(FUtf8String("HelloWindow"));
+}
 
 std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
 {
@@ -30,9 +34,14 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
             .Title = FUtf8String{"Hello unicode ∃y ∀x ¬(x ≺ y)! 😀😍🤪"}
         });
 }
-
+#include <windows.h>
 int main(int32_t ArgCount, char** Args)
 {
+    {
+        FPlatformMemoryConstants Constants = FPlatformMemory::GetConstants();
+        TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Constants");
+    }
+
     // Command line
     {
         // -HelloWorld -Another=Example -Why=\"Not this\"
@@ -52,17 +61,15 @@ int main(int32_t ArgCount, char** Args)
     {
         FLogger::Initialize();
 
-        FLogCategoryId HelloWindowLog = FLogger::GetCategory(FUtf8String("HelloWindow"));
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Error, "Hello Error!");
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Log, "Hello Log");
-        TINY_LOG(HelloWindowLog, ELogVerbosity::Verbose, "Hello Verbose");
+        TINY_LOG(LogHelloWindow, ELogVerbosity::Error, "Hello Error!");
+        TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Hello Log");
+        TINY_LOG(LogHelloWindow, ELogVerbosity::Verbose, "Hello Verbose");
     }
 
     // Thread local storage
     {
-        FLogCategoryId HelloWindowLog = FLogger::GetCategory(FUtf8String("HelloWindow"));
         TINY_LOG(
-            HelloWindowLog,
+            LogHelloWindow,
             ELogVerbosity::Log,
             "ThreadId (%d) | std::thread_id (%llu)",
             FPlatformTLS::GetCurrentThreadId(),
@@ -71,17 +78,17 @@ int main(int32_t ArgCount, char** Args)
         uint32_t TlsIndex = FPlatformTLS::AllocTlsSlot();
         FPlatformTLS::SetTlsValue(TlsIndex, (void*)4);
         TINY_LOG(
-            HelloWindowLog,
+            LogHelloWindow,
             ELogVerbosity::Log,
             "TLS Index (%d) at Thread Id (%d) has value (%p)",
             TlsIndex,
             FPlatformTLS::GetCurrentThreadId(),
             FPlatformTLS::GetTlsValue(TlsIndex));
 
-        std::thread Thread([TlsIndex, HelloWindowLog]()
+        std::thread Thread([TlsIndex, LogHelloWindow]()
         {
             TINY_LOG(
-                HelloWindowLog,
+                LogHelloWindow,
                 ELogVerbosity::Log,
                 "Another ThreadId (%d) | std::thread_id (%llu)",
                 FPlatformTLS::GetCurrentThreadId(),
@@ -89,7 +96,7 @@ int main(int32_t ArgCount, char** Args)
 
             FPlatformTLS::SetTlsValue(TlsIndex, (void*)7);
             TINY_LOG(
-                HelloWindowLog,
+                LogHelloWindow,
                 ELogVerbosity::Log,
                 "TLS Index (%d) at Thread Id (%d) has value (%p)",
                 TlsIndex,

@@ -62,14 +62,14 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
     {
         case WM_CLOSE:
         {
-            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Close bypassed");
+            TINY_LOG(LogApplicationCore, ELogVerbosity::Log, "Close bypassed");
             RequestEngineExit();
             return 0;
         }
 
         case WM_DESTROY:
         {
-            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Destroying window");
+            TINY_LOG(LogApplicationCore, ELogVerbosity::Log, "Destroying window");
 
             // https://stackoverflow.com/questions/3155782/what-is-the-difference-between-wm-quit-wm-close-and-wm-destroy-in-a-windows-pr
             // Make the next GetMessage or PeekMessage to return 0 or false and the WM_QUIT event
@@ -94,7 +94,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         {
             const int32_t NewWidth = LOWORD(lParam);
             const int32_t NewHeight = HIWORD(lParam);
-            TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Was minimized");
+            TINY_LOG(LogApplicationCore, ELogVerbosity::Log, "Was minimized");
             return 0;
         }
 
@@ -107,7 +107,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         {
             if (wParam == VK_ESCAPE)
             {
-                TINY_LOG(ApplicationCoreLog, ELogVerbosity::Log, "Scape pressed");
+                TINY_LOG(LogApplicationCore, ELogVerbosity::Log, "Scape pressed");
             }
             return 0;
         }
