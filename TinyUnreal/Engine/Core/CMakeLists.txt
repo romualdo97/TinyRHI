@@ -56,6 +56,7 @@ if(BUILD_WINDOWS)
         PRIVATE
             Private/Windows/WindowsPlatformTLS.cpp
             Private/Windows/WindowsPlatformMemory.cpp
+            Private/Microsoft/MicrosoftPlatformMath.cpp
     )
 endif()
 

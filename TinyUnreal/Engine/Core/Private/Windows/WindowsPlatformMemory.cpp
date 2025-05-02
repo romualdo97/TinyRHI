@@ -1,4 +1,5 @@
 ﻿#include "Windows/WindowsPlatformMemory.h"
+#include "Microsoft/MicrosoftPlatformMath.h"
 
 #include <cassert>
 #include <windows.h>
@@ -29,8 +30,7 @@ const FPlatformMemoryConstants& FWindowsPlatformMemory::GetConstants()
         MemoryConstants.OsAllocationGranularity = SystemInfo.dwAllocationGranularity;	// VirtualAlloc cannot allocate memory less than that
         MemoryConstants.PageSize = SystemInfo.dwPageSize;
 
-        // TODO: Study this
-        // MemoryConstants.AddressLimit = FPlatformMath::RoundUpToPowerOfTwo64(MemoryConstants.TotalPhysical);
+        MemoryConstants.AddressLimit = FPlatformMath::RoundUpToPowerOfTwo64(MemoryConstants.TotalPhysical);
 
         // Add 999MB so it corresponds to the installed memory
         MemoryConstants.TotalPhysicalGB = (uint32_t)((MemoryConstants.TotalPhysical + 1024 * 1024 * 1024 - 1) / 1024 / 1024 / 1024);
