@@ -5,7 +5,8 @@
 #include <windows.h>
 
 /**
- * A singly linked list that supports insertions at the front/beginning of the list
+ * An asymmetric linked list,
+ * supports easy insertions at the front/beginning of the list
  * or at a given node by providing a Node->Next pointer,
  * as well as removals at arbitrary positions, e.g.:
  * ```
@@ -15,6 +16,7 @@
  * B.Unlink();   // Head -> C -> A
  * B.Link(A.Next)// Head -> C -> A -> B
  * ```
+ * See https://stackoverflow.com/questions/30403209/what-is-the-need-for-asymmetric-linked-list
  */
 struct FPoolInfo
 {
