@@ -42,6 +42,7 @@ target_sources(
         Private/Misc/Parse.cpp
         Private/Logging/Log.cpp
         Private/GenericPlatform/GenericPlatformMemory.cpp
+        Private/HAL/TinyUnrealMemory.cpp
 )
 
 # Make Win32 to use unicode APIs

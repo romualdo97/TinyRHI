@@ -1,0 +1,64 @@
+﻿#pragma once
+#include <cstdint>
+#include <cstdlib>
+#include "MemoryBase.h"
+
+class FMalloc;
+
+/**
+ * Memory utilities
+ */
+struct FMemory
+{
+    /**
+     * Calls the C runtime malloc function
+     */
+    static void* SystemMalloc(size_t Size)
+    {
+        return ::malloc(Size);
+    }
+
+    /**
+     * Calls the C runtime free function
+     */
+    static void SystemFree(void* Memory)
+    {
+        ::free(Memory);
+    }
+
+    /**
+     * Allocates memory using the active memory allocator
+     */
+    static void* Malloc(size_t ByteCount, uint32_t AddressAlignment = DEFAULT_ALIGNMENT);
+
+    /**
+     * Reallocates a previously allocated block of memory using the active allocator
+     */
+    static void* Realloc(void* Original, uint32_t ByteCount, uint32_t AddressAlignment = DEFAULT_ALIGNMENT);
+
+    /**
+     * Frees a previously allocated block of memory
+     */
+    static void Free(void* Original);
+
+    /**
+     * The real internal size for a previously allocated block of memory
+     */
+    static size_t GetAllocSize(void* Original);
+
+    /**
+    * For some allocators this will return the actual size that should be requested to eliminate
+    * internal fragmentation. The return value will always be >= ByteCount. This can be used to grow
+    * and shrink containers to optimal sizes.
+    * This call is always fast and threadsafe with no locking.
+    */
+    static size_t QuantizeSize(size_t ByteCount, uint32_t AddressAlignment = DEFAULT_ALIGNMENT);
+
+    /**
+    * Releases as much memory as possible. Must be called from the main thread.
+    */
+    static void Trim(bool bTrimThreadCaches = true);
+
+private:
+    static FMalloc* GetMalloc();
+};

@@ -85,7 +85,7 @@ int main(int32_t ArgCount, char** Args)
             FPlatformTLS::GetCurrentThreadId(),
             FPlatformTLS::GetTlsValue(TlsIndex));
 
-        std::thread Thread([TlsIndex, LogHelloWindow]()
+        std::thread Thread([TlsIndex]()
         {
             TINY_LOG(
                 LogHelloWindow,

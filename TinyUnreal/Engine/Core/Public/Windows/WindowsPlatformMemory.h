@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <Platform.h>
 #ifdef BUILD_WINDOWS
 #include "GenericPlatform/GenericPlatformMemory.h"
 
@@ -7,6 +8,11 @@
  */
 struct FWindowsPlatformMemory : public FGenericPlatformMemory
 {
+    /**
+     * Returns the active custom allocator, creates one if not previously done
+     */
+    static FMalloc* BaseAllocator();
+
     /**
      * @return platform specific memory constants.
      */

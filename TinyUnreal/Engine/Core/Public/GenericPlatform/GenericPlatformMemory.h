@@ -1,6 +1,8 @@
 ﻿#pragma once
 #include <cstdint>
 
+class FMalloc;
+
 /**
  * Struct used to hold common memory constants for all platforms.
  * These values don't change over the entire life of the executable.
@@ -52,6 +54,11 @@ typedef FGenericPlatformMemoryConstants FPlatformMemoryConstants;
  */
 struct FGenericPlatformMemory
 {
+    /**
+     * Returns the active custom allocator, creates one if not previously done
+     */
+    static FMalloc* BaseAllocator();
+
     /**
      * @return platform specific memory constants.
      */
