@@ -1,9 +1,27 @@
 ﻿#pragma once
 #include <cassert>
 #include <cstdint>
+#include <atomic>
+#include <mutex>
 #include "Microsoft/MicrosoftPlatformMath.h"
 #include "MemoryBase.h"
 
+// TABLE OF CONTENT
+// 1. General defines
+// 		Description: Constants to configure the allocator
+// 2. FMallocBinnedCommonBase
+// 		Description: Container types and fields related to metadata for
+//		tracking memory that was been returned to the allocator
+// 		A. FBundleNode
+//			Description: Tracks a bin that has been returned to the allocator
+//		B. FPtrToPoolMapping
+//			Description: TODO
+//		C. FBundle
+//			Description: TODO
+// 		D. FFreeBlockList
+//			Description:
+
+// 1. General defines
 #define AGGRESSIVE_MEMORY_SAVING 1
 #if AGGRESSIVE_MEMORY_SAVING
 #	define UE_DEFAULT_GMallocBinnedBundleSize			8192
@@ -43,7 +61,7 @@ typedef size_t UPTRINT;
  * Base class from which different binned implementations will extend from, Tiny unreal
  * only support MallocBinned2 currently, but unreal has Binned1, Binned2, Binned3 and BinnedGPU.
  */
-class MallocBinnedCommonBase : FMalloc
+class FMallocBinnedCommonBase : FMalloc
 {
 public:
     /**
@@ -192,9 +210,7 @@ private:
      */
     struct FBundle
     {
-        /**
-         * Resets this singly linked list
-         */
+        /** Resets this singly linked list */
         void Reset()
         {
             Head = nullptr;
@@ -289,9 +305,8 @@ protected:
 			return PartialBundle.Head ? PartialBundle.PopHead() : nullptr;
 		}
 
-		//
         /**
-         * Tries to recycle the full bundle, if that fails, the full bundle linked list it's returned for freeing
+         * Tries to recycle the FullBundle, if that fails, the FullBundle linked list it's returned for freeing
          * @tparam T A GlobalRecycler type that shares a list of re-usable memory for multiple threads to re-use,
          * it uses a lock-free and cache friendly algorithm.
          * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
@@ -342,7 +357,7 @@ protected:
 		}
 
         /**
-         * Pops all the bundles from this cache
+         * Pops all the bundles from this cache and linkes them together
          * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
          * @return A linked list of bundles PartialBundle -> FullBundle or FullBundle
          */
@@ -378,5 +393,200 @@ protected:
 	private:
 		FBundle PartialBundle; // Bundle in this cache
 		FBundle FullBundle; // Previous partial until it got full-ed
+	};
+
+    static void OutOfMemory(uint64_t Size, uint32_t Alignment = 0)
+	{
+		// This is expected not to return
+		// FPlatformMemory::OnOutOfMemory(Size, Alignment);
+        assert(false);
+	}
+
+    FPtrToPoolMapping PtrToPoolMapping; // Used to map a bin ptr to their respective pool info
+	uint64_t NumPoolsPerPage; // Number of AllocType::FPoolInfo per allocator page (64kg)
+	std::recursive_mutex ExternalAllocMutex; // Recursive mutex to protect bins represented as FFreeBlock objects (which are available for any thread to use)
+
+	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (64kb==2**16kb on windows)
+    static uint32_t BinnedTlsSlot; // The ThreadLocalStorage slot index used by this allocator
+};
+
+/**
+* Unreal creates this templated class to share types for MallocBinned1, MallocBinned2 and MallocBinned3
+*/
+template <class AllocType, int32_t NumSmallPools, int32_t MaxSmallPoolSize>
+class TMallocBinnedCommon : public FMallocBinnedCommonBase
+{
+	friend class FMallocBinnedCommonUtils;
+
+	static constexpr int32_t NUM_SMALL_POOLS     = NumSmallPools; // All different "small" bin sizes supported by the allocator
+	static constexpr int32_t MAX_SMALL_POOL_SIZE = MaxSmallPoolSize; // Biggest size from the set of "small" bin sizes
+
+	/**
+	 * Doubly linked list node, Represents a hash bucket of the hash table
+	 * used for retrieving allocation book keeping information.
+	 * The number of buckets created is dependent on page size and physical installed memory
+	 * (Unreal refers to this last as virtual address high\low hints)
+	 * each bucket maps a given range of memory addresses
+	 */
+	struct FPoolHashBucket
+	{
+		UPTRINT			 				BucketIndex; // The ptr to a managed chunk of memory reinterpreted as a size_t number, stored to fix collisions when we have multiple bucket nodes in the same bucket
+		typename AllocType::FPoolInfo* 	FirstPool; // A sequential array of pool info objects, we refer to this as a pool page, the num of pools is OsAllocationGranularity/sizeof(FPoolInfo) which in Windows is 2**16/32 == 2048 == 2**11
+		FPoolHashBucket* 				Prev; // Prev node of the doubly linked list, itself if this is the only node in the list, when the linked list has multiple elements it means that multiple keys collided into the same bucket
+		FPoolHashBucket* 				Next; // Next node of the doubly linked list, itself if this is the only node in the list, when the linked list has multiple elements it means that multiple keys collided into the same bucket
+
+		FPoolHashBucket()
+		{
+			BucketIndex = 0; // Used to handle keys that collided into the same bucket
+			FirstPool = nullptr; // This array will be initialized dinamically when required
+			Prev = this; // Itself for a list of 1 node
+			Next = this; // Itself for a list of 1 node
+		}
+
+		void Link(FPoolHashBucket* After)
+		{
+			After->Prev = Prev;
+			After->Next = this;
+			Prev->Next = After;
+			this->Prev = After;
+		}
+
+		void Unlink()
+		{
+			Next->Prev = Prev;
+			Prev->Next = Next;
+			Prev = this;
+			Next = this;
+		}
+	};
+
+	struct Internal
+	{
+		using PoolInfo = typename AllocType::FPoolInfo;
+
+		/**
+		* Gets the PoolInfo for a large block memory address. If no valid info exists one is created.
+		*/
+		static PoolInfo* GetOrCreatePoolInfo(AllocType& Allocator, void* InPtr, typename PoolInfo::ECanary Kind)
+		{
+			/**
+			* Creates an array of PoolInfo structures for tracking allocations.
+			*/
+			auto CreatePoolArray = [&Allocator](uint64_t NumPools)
+				{
+					// NumPools is OsAllocationGranularity / sizeof(PoolInfo) for small allocations
+					// each PoolInfo is used to track a big range of memory addresses (OsAllocationGranularity)
+					// a pool info tracks memory that can be used to satisfy requests from any thread
+					// using a linked list of FFreeBlock oobjects
+					const uint64_t PoolArraySize = NumPools * sizeof(PoolInfo);
+
+					void* Result = Allocator.AllocateMetaDataMemory(PoolArraySize);
+					// UE_MBC_UPDATE_STATS(PoolInfoMemory += PoolArraySize);
+
+					if (!Result)
+					{
+						Allocator.ExternalAllocMutex.Unlock(); // TODO
+						OutOfMemory(PoolArraySize); // OutOfMemory is fatal and does not return
+					}
+
+					DefaultConstructItems<PoolInfo>(Result, NumPools); // TODO
+					return (PoolInfo*)Result; // TODO
+				};
+
+			uint32_t  BucketIndex; // Buckets are laid out in memory as a tighly packed sequence of FPoolHashBucket, a buckef can have multiple nodes when there's collision
+			UPTRINT   BucketIndexCollision; // A number used to distinguish the index of this node in a given bucket, useful when there's collision
+			uint32_t  PoolIndex; // For a given node in a bucket, the index of the pool in the pool page
+			Allocator.PtrToPoolMapping.GetHashBucketAndPoolIndices(InPtr, BucketIndex, BucketIndexCollision, PoolIndex);
+
+			// The first node of a given bucket
+			FPoolHashBucket* FirstBucket = &Allocator.HashBuckets[BucketIndex];
+			FPoolHashBucket* Collision = FirstBucket;
+			do
+			{
+				// Create a PoolPage if not existent yet
+				if (!Collision->FirstPool)
+				{
+					Collision->BucketIndex = BucketIndexCollision; // Store a collision index number to distringuish different nodes in the same bucket
+					Collision->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create the pool page
+					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
+				}
+
+				// Distinguis this node from the bucket's linked list
+				if (Collision->BucketIndex == BucketIndexCollision)
+				{
+					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
+				}
+
+				Collision = Collision->Next; // Check next node in the bucket
+			} while (Collision != FirstBucket); // Reached initial element no more buckets in Allocator.HashBucket
+
+			// Create a new hash bucket entry
+			if (!Allocator.HashBucketFreeList)
+			{
+				// Create an extra bunch of buckets for usage in Allocator.HashBuckets
+				Allocator.HashBucketFreeList = (FPoolHashBucket*)Allocator.AllocateMetaDataMemory(AllocType::OsAllocationGranularity);
+				// UE_MBC_UPDATE_STATS(HashMemory += AllocType::OsAllocationGranularity);
+
+				// Link all elements in the recently allocated buckets into a doubly linked list
+				for (UPTRINT i = 0, n = AllocType::OsAllocationGranularity / sizeof(FPoolHashBucket); i < n; ++i)
+				{
+					Allocator.HashBucketFreeList->Link(new (Allocator.HashBucketFreeList + i) FPoolHashBucket());
+				}
+			}
+
+			FPoolHashBucket* NextFree = Allocator.HashBucketFreeList->Next;
+			FPoolHashBucket* NewBucket = Allocator.HashBucketFreeList;
+
+			// Remove the head from the doubly linked list
+			NewBucket->Unlink();
+
+			if (NextFree == NewBucket)
+			{
+				NextFree = nullptr; // No more elements in the doubly linked list, nullify so we create a new bunch of buckets next time this is required
+			}
+			Allocator.HashBucketFreeList = NextFree;
+
+			if (!NewBucket->FirstPool)
+			{
+				NewBucket->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create a new PoolPage
+				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+			}
+			else
+			{
+				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+			}
+
+			NewBucket->BucketIndex = BucketIndexCollision; // Set the node collision identifier
+
+			// Link a new node into the bucket represented by FirstBucket
+			FirstBucket->Link(NewBucket);
+
+			// Return the pool that will track the passed key (key == ptr to managed memory == ptr to a bin)
+			return &NewBucket->FirstPool[PoolIndex];
+		}
+
+		static PoolInfo* FindPoolInfo(AllocType& Allocator, void* InPtr)
+		{
+			uint32  BucketIndex;
+			UPTRINT BucketIndexCollision;
+			uint32  PoolIndex;
+			Allocator.PtrToPoolMapping.GetHashBucketAndPoolIndices(InPtr, BucketIndex, BucketIndexCollision, PoolIndex);
+
+			FPoolHashBucket* FirstBucket = &Allocator.HashBuckets[BucketIndex];
+			FPoolHashBucket* Collision = FirstBucket;
+			do
+			{
+				if (Collision->BucketIndex == BucketIndexCollision)
+				{
+					return &Collision->FirstPool[PoolIndex];
+				}
+
+				Collision = Collision->Next;
+			} while (Collision != FirstBucket);
+
+			return nullptr;
+		}
 	};
 };
