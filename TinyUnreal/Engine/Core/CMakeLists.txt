@@ -1,4 +1,6 @@
-add_library(Core)
+add_library(Core
+        Public/Templates/UnrealTypeTraits.h
+        Public/Templates/AndOrNot.h)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core

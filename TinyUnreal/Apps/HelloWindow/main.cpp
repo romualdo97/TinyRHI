@@ -10,6 +10,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Logging/Log.h"
+#include "Templates/AndOrNot.h"
 
 namespace
 {
@@ -34,14 +35,19 @@ std::shared_ptr<FGenericWindowDefinition> MakeDefaultDefinition()
             .Title = FUtf8String{"Hello unicode ∃y ∀x ¬(x ≺ y)! 😀😍🤪"}
         });
 }
-#include <windows.h>
+
+struct TrueType
+{
+	constexpr static bool Value = true;
+};
+
+struct FalseType
+{
+	constexpr static bool Value = false;
+};
+
 int main(int32_t ArgCount, char** Args)
 {
-    {
-        FPlatformMemoryConstants Constants = FPlatformMemory::GetConstants();
-        TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Constants");
-    }
-
     // Command line
     {
         // -HelloWorld -Another=Example -Why=\"Not this\"
@@ -65,6 +71,16 @@ int main(int32_t ArgCount, char** Args)
         TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Hello Log");
         TINY_LOG(LogHelloWindow, ELogVerbosity::Verbose, "Hello Verbose");
     }
+
+	{
+    	int Result = TNot<TOr<FalseType, TrueType, FalseType>>::Value;
+    	TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Result[%d]", Result);
+	}
+
+	{
+    	FPlatformMemoryConstants Constants = FPlatformMemory::GetConstants();
+    	TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Constants");
+	}
 
     // Thread local storage
     {

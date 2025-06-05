@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <atomic>
 #include <mutex>
-#include "Microsoft/MicrosoftPlatformMath.h"
 #include "MemoryBase.h"
+#include "TinyUnrealMemory.h"
 
 // TABLE OF CONTENT
 // 1. General defines
@@ -466,6 +466,7 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 
 		/**
 		* Gets the PoolInfo for a large block memory address. If no valid info exists one is created.
+		* In windows each pool tracks 2**16 bytes (OsAllocationGranularity)
 		*/
 		static PoolInfo* GetOrCreatePoolInfo(AllocType& Allocator, void* InPtr, typename PoolInfo::ECanary Kind)
 		{
@@ -485,7 +486,7 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 
 					if (!Result)
 					{
-						Allocator.ExternalAllocMutex.Unlock(); // TODO
+						Allocator.ExternalAllocMutex.unlock(); // Unlock the mutex now as OutOfMemory won't return
 						OutOfMemory(PoolArraySize); // OutOfMemory is fatal and does not return
 					}
 
@@ -567,17 +568,22 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 			return &NewBucket->FirstPool[PoolIndex];
 		}
 
+		/**
+		 * Finds the PoolInfo that traks the availability status of the bin pointed by InPtr
+		 */
 		static PoolInfo* FindPoolInfo(AllocType& Allocator, void* InPtr)
 		{
-			uint32  BucketIndex;
-			UPTRINT BucketIndexCollision;
-			uint32  PoolIndex;
+			uint32_t BucketIndex; // Index of the bucket in the buckets array
+			UPTRINT  BucketIndexCollision; // Identifies different hash nodes that collide in the same bucket
+			uint32_t PoolIndex; // The infex of the pool info in the pool page array
 			Allocator.PtrToPoolMapping.GetHashBucketAndPoolIndices(InPtr, BucketIndex, BucketIndexCollision, PoolIndex);
 
+			// The first hash node in the bucket that owns the memory pointed by InPtr
 			FPoolHashBucket* FirstBucket = &Allocator.HashBuckets[BucketIndex];
 			FPoolHashBucket* Collision = FirstBucket;
 			do
 			{
+				// Identify the which of the hash nodes in the bucket own the memory pointed by InPtr
 				if (Collision->BucketIndex == BucketIndexCollision)
 				{
 					return &Collision->FirstPool[PoolIndex];

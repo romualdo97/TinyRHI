@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <cstdint>
+#include <cstring>
 
 class FMalloc;
 
@@ -80,4 +81,36 @@ struct FGenericPlatformMemory
      * @param Size size of the allocation previously passed to BinnedAllocFromOS
      */
     static void BinnedFreeToOS(void* Ptr, size_t Size);
+
+    /** @name Memory functions */
+
+    /** Copies count bytes of characters from Src to Dest. If some regions of the source
+    * area and the destination overlap, memmove ensures that the original source bytes
+    * in the overlapping region are copied before being overwritten.  NOTE: make sure
+    * that the destination buffer is the same size or larger than the source buffer!
+    */
+    static void* Memmove(void* Dest, const void* Src, size_t Count)
+    {
+        return std::memmove(Dest, Src, Count);
+    }
+
+    static int32_t Memcmp(const void* Buf1, const void* Buf2, size_t Count)
+    {
+        return std::memcmp(Buf1, Buf2, Count);
+    }
+
+    static void* Memset(void* Dest, uint8_t Char, size_t Count)
+    {
+        return std::memset(Dest, Char, Count);
+    }
+
+    static void* Memzero(void* Dest, size_t Count)
+    {
+        return std::memset(Dest, 0, Count);
+    }
+
+    static void* Memcpy(void* Dest, const void* Src, size_t Count)
+    {
+        return std::memcpy(Dest, Src, Count);
+    }
 };

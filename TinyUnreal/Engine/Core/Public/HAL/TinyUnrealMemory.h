@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <cstdint>
 #include <cstdlib>
+#include "Windows/WindowsPlatformMemory.h"
 #include "MemoryBase.h"
 
 class FMalloc;
@@ -10,6 +11,33 @@ class FMalloc;
  */
 struct FMemory
 {
+	/** @name Memory functions (wrapper for FPlatformMemory) */
+
+	static void* Memmove(void* Dest, const void* Src, size_t Count)
+	{
+		return FPlatformMemory::Memmove(Dest, Src, Count);
+	}
+
+	static int32_t Memcmp(const void* Buf1, const void* Buf2, size_t Count)
+	{
+		return FPlatformMemory::Memcmp(Buf1, Buf2, Count);
+	}
+
+	static void* Memset(void* Dest, uint8_t Char, size_t Count)
+	{
+		return FPlatformMemory::Memset(Dest, Char, Count);
+	}
+
+	static void* Memzero(void* Dest, size_t Count)
+	{
+		return FPlatformMemory::Memzero(Dest, Count);
+	}
+
+	static void* Memcpy(void* Dest, const void* Src, size_t Count)
+	{
+		return FPlatformMemory::Memcpy(Dest, Src, Count);
+	}
+
     /**
      * Calls the C runtime malloc function
      */
