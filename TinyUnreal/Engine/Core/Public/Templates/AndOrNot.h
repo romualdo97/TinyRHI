@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+// Leaving here just for fun, but my should use C++17 conjunction and disjunction instead from std type_traits
+
 /**
  * Performs compile time AND check to all the types specified in the packed parameter,
  * short-circuits when the first `false` Type::Value is reached, TAnd::Value will be true if all
@@ -66,14 +68,12 @@ struct TOr<>
 	constexpr static bool Value = false;
 };
 
-
 /**
  * Performs compile time OR check to all the types specified in the packed parameter,
  * short-circuits when the first `true` Type::Value is reached, TOr::Value will be true if at least one of the
  * Type::Value in Types is true
  * @tparam Types A packed typed parameter, expected to be objects with a static field ::Value
  */
-
 
 template<bool BoolValue>
 struct TNotValue
@@ -91,13 +91,4 @@ template<class Type>
 struct TNot : TNotValue<Type::Value>
 {
 
-};
-
-// template template parameter T has a parameter list, which
-// consists of one type template parameter with a default
-template<template<typename A = float> typename T>
-struct A
-{
-	void f();
-	void g();
 };
