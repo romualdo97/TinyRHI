@@ -1,3 +1,4 @@
 ﻿#pragma once
 
-#define IDI_AppIcon                      101
+// This number is random, can be whatever
+#define IDI_AppIcon                      777

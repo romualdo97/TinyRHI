@@ -14,5 +14,5 @@ public:
     static MODULE_API void PumpMessages(bool bFromMainLoop);
 };
 
-typedef FWindowsPlatformApplicationMisc FPlatformApplicationMisc;
+// typedef FWindowsPlatformApplicationMisc FPlatformApplicationMisc; Moved to HAL for better autocomplete
 #endif // BUILD_WINDOWS
