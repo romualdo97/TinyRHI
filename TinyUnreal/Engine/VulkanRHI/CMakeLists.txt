@@ -16,6 +16,15 @@ if(BUILD_SHARED_LIBS)
     target_compile_definitions(VulkanRHI PRIVATE BUILD_SHARED_LIBS EXPORT_SHARED_LIB)
 endif()
 
+# For library consumers
+target_sources( # Library consumers can include Public/
+    VulkanRHI
+    INTERFACE
+    FILE_SET interfaceHeaders
+    TYPE HEADERS
+    BASE_DIRS Public
+)
+
 # Source files for the VulkanRHI module
 target_sources( # Everything from Public/ and Private/ can be included privately
     VulkanRHI
@@ -27,14 +36,12 @@ target_sources( # Everything from Public/ and Private/ can be included privately
 target_sources(
     VulkanRHI
     PRIVATE
+        Public/VulkanDynamicRHI.h
         Private/VulkanDynamicRHI.cpp
+
+        # Just for fun, should delete
+        Private/PrivateHeader.h
+        Public/Nested/SomethingNested.h
+        Public/SomethingElse.h
 )
 
-# For library consumers
-target_sources( # Library consumers can include Public/
-    VulkanRHI
-    INTERFACE
-    FILE_SET interfaceHeaders
-    TYPE HEADERS
-    BASE_DIRS Public
-)
