@@ -1,10 +1,16 @@
 ﻿#pragma once
+
 #include <cassert>
 #include <cstdint>
 #include <atomic>
 #include <mutex>
+#include <vector>
 #include "MemoryBase.h"
+#include "Templates/MemoryOps.h"
 #include "TinyUnrealMemory.h"
+#include "Templates/AlignmentTemplates.h"
+#include "HAL/PlatformTLS.h"
+#include "Math/UnrealMathUtility.h"
 
 // TABLE OF CONTENT
 // 1. General defines
@@ -21,7 +27,6 @@
 // 		D. FFreeBlockList
 //			Description:
 
-// 1. General defines
 #define AGGRESSIVE_MEMORY_SAVING 1
 #if AGGRESSIVE_MEMORY_SAVING
 #	define UE_DEFAULT_GMallocBinnedBundleSize			8192
@@ -61,7 +66,7 @@ typedef size_t UPTRINT;
  * Base class from which different binned implementations will extend from, Tiny unreal
  * only support MallocBinned2 currently, but unreal has Binned1, Binned2, Binned3 and BinnedGPU.
  */
-class FMallocBinnedCommonBase : FMalloc
+class FMallocBinnedCommonBase : public FMalloc
 {
 public:
     /**
@@ -240,7 +245,6 @@ private:
         uint32_t     Count = 0; // Num of nodes chained in the linked list
     };
 
-
 protected:
     /**
      * A list of pointers to memory blocks that were returned to the allocator by client code calling FMalloc::Free,
@@ -403,7 +407,7 @@ protected:
 	}
 
     FPtrToPoolMapping PtrToPoolMapping; // Used to map a bin ptr to their respective pool info
-	uint64_t NumPoolsPerPage; // Number of AllocType::FPoolInfo per allocator page (64kg)
+	uint64_t NumPoolsPerPage = 0; // Number of AllocType::FPoolInfo per allocator page (64kg)
 	std::recursive_mutex ExternalAllocMutex; // Recursive mutex to protect bins represented as FFreeBlock objects (which are available for any thread to use)
 
 	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (64kb==2**16kb on windows)
@@ -418,8 +422,8 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 {
 	friend class FMallocBinnedCommonUtils;
 
-	static constexpr int32_t NUM_SMALL_POOLS     = NumSmallPools; // All different "small" bin sizes supported by the allocator
-	static constexpr int32_t MAX_SMALL_POOL_SIZE = MaxSmallPoolSize; // Biggest size from the set of "small" bin sizes
+	static constexpr int32_t NUM_SMALL_POOLS     = NumSmallPools; // All different "small" bin sizes (in bytes) supported by the allocator
+	static constexpr int32_t MAX_SMALL_POOL_SIZE = MaxSmallPoolSize; // Biggest size (in bytes) from the set of "small" bin sizes
 
 	/**
 	 * Doubly linked list node, Represents a hash bucket of the hash table
@@ -460,6 +464,8 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 		}
 	};
 
+protected:
+
 	struct Internal
 	{
 		using PoolInfo = typename AllocType::FPoolInfo;
@@ -490,8 +496,8 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 						OutOfMemory(PoolArraySize); // OutOfMemory is fatal and does not return
 					}
 
-					DefaultConstructItems<PoolInfo>(Result, NumPools); // TODO
-					return (PoolInfo*)Result; // TODO
+					DefaultConstructItems<PoolInfo>(Result, NumPools);
+					return reinterpret_cast<PoolInfo*>(Result);
 				};
 
 			uint32_t  BucketIndex; // Buckets are laid out in memory as a tighly packed sequence of FPoolHashBucket, a buckef can have multiple nodes when there's collision
@@ -509,14 +515,14 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 				{
 					Collision->BucketIndex = BucketIndexCollision; // Store a collision index number to distringuish different nodes in the same bucket
 					Collision->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create the pool page
-					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+					// Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
 					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
 				}
 
 				// Distinguis this node from the bucket's linked list
 				if (Collision->BucketIndex == BucketIndexCollision)
 				{
-					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+					// Collision->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
 					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
 				}
 
@@ -527,7 +533,7 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 			if (!Allocator.HashBucketFreeList)
 			{
 				// Create an extra bunch of buckets for usage in Allocator.HashBuckets
-				Allocator.HashBucketFreeList = (FPoolHashBucket*)Allocator.AllocateMetaDataMemory(AllocType::OsAllocationGranularity);
+				Allocator.HashBucketFreeList = reinterpret_cast<FPoolHashBucket*>(Allocator.AllocateMetaDataMemory(AllocType::OsAllocationGranularity));
 				// UE_MBC_UPDATE_STATS(HashMemory += AllocType::OsAllocationGranularity);
 
 				// Link all elements in the recently allocated buckets into a doubly linked list
@@ -552,11 +558,11 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 			if (!NewBucket->FirstPool)
 			{
 				NewBucket->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create a new PoolPage
-				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+				// NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
 			}
 			else
 			{
-				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+				// NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
 			}
 
 			NewBucket->BucketIndex = BucketIndexCollision; // Set the node collision identifier
@@ -595,4 +601,317 @@ class TMallocBinnedCommon : public FMallocBinnedCommonBase
 			return nullptr;
 		}
 	};
+
+	/**
+	* A thread local cache of FreeBlock's that we're returned to the allocator, in this context the managed memory
+	* is reinterpreted as a FBundleNode which is a pointer to a bin inside a FFreeBlock (A FFreeBlock is sequential
+	* array of bins of the same size).
+	*/
+	struct FPerThreadFreeBlockLists
+	{
+		static FPerThreadFreeBlockLists* Get() // TSAN_SAFE
+		{
+			// Romu: Get the bins that were returned to this thread local cache,
+			// when client code returns memory to the allocator (via Free), the returned bin is
+			// held by this thread local container, afterwards if the same thread request a bin of similar size
+			// the bin will be fetched from this cache
+			FPerThreadFreeBlockLists* ThreadSingleton =
+					FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot) ?
+						reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot)):
+						nullptr;
+
+			// Unreal Says:
+			// If the current thread doesn't have the Lock, we can't return the TLS cache for being used on the current thread as we risk racing with another thread doing trimming.
+			// This can only happen in such a scenario.
+			//
+			//  FMemory::MarkTLSCachesAsUnusedOnCurrentThread(); <----- romu: this potentially starts a trim
+			//  Node->Event->Wait(); <----- UNSAFE to use the TLS cache by its owner thread but can happen when the wait implementation allocates or frees something.
+			//  FMemory::MarkTLSCachesAsUsedOnCurrentThread();
+			if (ThreadSingleton && ThreadSingleton->bLockedByOwnerThread)
+			{
+				return ThreadSingleton;
+			}
+			return nullptr;
+		}
+
+		static void SetTLS()
+		{
+			assert(FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot));
+			FPerThreadFreeBlockLists* ThreadSingleton = reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot));
+			if (!ThreadSingleton)
+			{
+				// Initialize the object that will handle the local thread cache
+				const int64_t TLSSize = Align(sizeof(FPerThreadFreeBlockLists), AllocType::OsAllocationGranularity);
+
+				ThreadSingleton = new (AllocType::AllocateMetaDataMemory(TLSSize)) FPerThreadFreeBlockLists();
+				// UE_MBC_UPDATE_STATS(TLSMemory.fetch_add(TLSSize, std::memory_order_relaxed)); TODO
+
+				assert(ThreadSingleton);
+				ThreadSingleton->bLockedByOwnerThread = true;
+				// Romu: Lock below it's safe here after the above line (that modified the "critical region")
+				// because it's implemented using an Acquire semantic which means that instructions above
+				// won't be reordered after the instruction below (by the processor or compiler), this is safe on MCA (multi-copy atomic)
+				// architectures like x86_64 (Which guarantes that when a write is visible to one thread other than its originating thread,
+				// it is visible to all other threads), in other words, when a write reaches main memory and becomes visible to another thread
+				// it also means that the write is visible to all other threads
+				// however this code feels kind of risky on non-MCA systems like some specific ARM or PowerPC architectures
+				// maybe this is safe though because the MemoryTrimEpoch is zero and this object will be accessed by other threads only when trimming
+				// or not risky? try to validate somehow
+				ThreadSingleton->Lock();
+				FPlatformTLS::SetTlsValue(BinnedTlsSlot, ThreadSingleton);
+				RegisterThreadFreeBlockLists(ThreadSingleton);
+			}
+		}
+
+		static void UnlockTLS()
+		{
+			FPerThreadFreeBlockLists* ThreadSingleton = reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot));
+			if (ThreadSingleton)
+			{
+				ThreadSingleton->bLockedByOwnerThread = false;
+				ThreadSingleton->Unlock();
+			}
+		}
+
+		static void LockTLS()
+		{
+			FPerThreadFreeBlockLists* ThreadSingleton = reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot));
+			if (ThreadSingleton)
+			{
+				ThreadSingleton->Lock();
+				ThreadSingleton->bLockedByOwnerThread = true;
+			}
+		}
+
+		static void ClearTLS()
+		{
+			assert(FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot));
+			FPerThreadFreeBlockLists* ThreadSingleton = reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot));
+			if (ThreadSingleton)
+			{
+				const int64_t TLSSize = Align(sizeof(FPerThreadFreeBlockLists), AllocType::OsAllocationGranularity);
+				// UE_MBC_UPDATE_STATS(TLSMemory.fetch_sub(TLSSize, std::memory_order_relaxed)); TODO
+
+				UnregisterThreadFreeBlockLists(ThreadSingleton);
+				ThreadSingleton->bLockedByOwnerThread = false;
+				ThreadSingleton->Unlock();
+				ThreadSingleton->~FPerThreadFreeBlockLists(); // romu: Destructor after unlock?
+
+				AllocType::FreeMetaDataMemory(ThreadSingleton, TLSSize);
+			}
+			FPlatformTLS::SetTlsValue(BinnedTlsSlot, nullptr);
+		}
+
+		void* Malloc(uint32_t InPoolIndex)
+		{
+			return FreeLists[InPoolIndex].PopFromFront(InPoolIndex);
+		}
+
+		bool Free(void* InPtr, uint32 InPoolIndex, uint32 InBinSize)
+		{
+			return FreeLists[InPoolIndex].PushToFront(InPtr, InPoolIndex, InBinSize);
+		}
+
+		// return true if a pointer can be pushed
+		[[nodiscard]] bool CanFree(uint32_t InPoolIndex, uint32_t InBinSize) const
+		{
+			return FreeLists[InPoolIndex].CanPushToFront(InPoolIndex, InBinSize);
+		}
+
+		// returns a bundle that needs to be freed if it can't be recycled
+		template <class T>
+		FBundleNode* RecycleFullBundle(uint32_t InPoolIndex, T& InGlobalRecycler)
+		{
+			return FreeLists[InPoolIndex].RecyleFull(InPoolIndex, InGlobalRecycler);
+		}
+
+		// returns true if we have anything to pop
+		template <class T>
+		bool ObtainRecycledPartial(uint32_t InPoolIndex, T& InGlobalRecycler)
+		{
+			return FreeLists[InPoolIndex].ObtainPartial(InPoolIndex, InGlobalRecycler);
+		}
+
+		FBundleNode* PopBundles(uint32_t InPoolIndex)
+		{
+			return FreeLists[InPoolIndex].PopBundles(InPoolIndex);
+		}
+
+		void Lock()
+		{
+			Mutex.lock();
+		}
+
+		bool TryLock()
+		{
+			return Mutex.try_lock();
+		}
+
+		void Unlock()
+		{
+			Mutex.unlock();
+		}
+
+		// should only be called from inside the Lock.
+		bool UpdateEpoch(uint64_t NewEpoch)
+		{
+			if (MemoryTrimEpoch >= NewEpoch)
+			{
+				return false;
+			}
+
+			MemoryTrimEpoch = NewEpoch;
+			return true;
+		}
+
+#if UE_MBC_ALLOCATOR_STATS
+	public:
+		int64_t AllocatedMemory = 0;
+#endif
+
+	private:
+		std::mutex Mutex;
+		uint64_t MemoryTrimEpoch = 0;
+		FFreeBlockList FreeLists[NUM_SMALL_POOLS];
+		bool bLockedByOwnerThread = false;
+	};
+
+	static std::recursive_mutex& GetFreeBlockListsRegistrationMutex()
+	{
+		static std::recursive_mutex FreeBlockListsRegistrationMutex;
+		return FreeBlockListsRegistrationMutex;
+	}
+
+	static std::vector<FPerThreadFreeBlockLists*>& GetRegisteredFreeBlockLists()
+	{
+		static std::vector<FPerThreadFreeBlockLists*> RegisteredFreeBlockLists;
+		return RegisteredFreeBlockLists;
+	}
+
+	static void RegisterThreadFreeBlockLists(FPerThreadFreeBlockLists* FreeBlockLists)
+	{
+		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_RegisterThreadFreeBlockLists);
+		std::scoped_lock Lock(GetFreeBlockListsRegistrationMutex());
+		GetRegisteredFreeBlockLists().push_back(FreeBlockLists);
+	}
+
+	static void UnregisterThreadFreeBlockLists(FPerThreadFreeBlockLists* FreeBlockLists)
+	{
+		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_UnregisterThreadFreeBlockLists);
+		std::scoped_lock Lock(GetFreeBlockListsRegistrationMutex());
+		GetRegisteredFreeBlockLists().push_back(FreeBlockLists);
+		// UE_MBC_UPDATE_STATS(ConsolidatedMemory.fetch_add(FreeBlockLists->AllocatedMemory, std::memory_order_relaxed)); // TODO
+	}
+
+	void AllocateHashBuckets()
+	{
+		const uint64_t MaxHashBuckets = PtrToPoolMapping.GetMaxHashBuckets();
+		const uint64_t HashAllocSize = Align(MaxHashBuckets * sizeof(FPoolHashBucket), OsAllocationGranularity); // TODO
+		HashBuckets = reinterpret_cast<FPoolHashBucket*>(AllocType::AllocateMetaDataMemory(HashAllocSize));
+		// UE_MBC_UPDATE_STATS(HashMemory += HashAllocSize); // TODO
+		assert(HashBuckets);
+
+		DefaultConstructItems<FPoolHashBucket>(HashBuckets, MaxHashBuckets);
+	}
+
+	// Malloc interface
+
+	void SetupTLSCachesOnCurrentThread() override
+	{
+		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_SetupTLSCachesOnCurrentThread);
+
+		if (/*!UE_MBC_ALLOW_RUNTIME_TWEAKING &&*/ !GMallocBinnedPerThreadCaches)
+		{
+			return;
+		}
+
+		if (!FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot))
+		{
+			BinnedTlsSlot = FPlatformTLS::AllocTlsSlot();
+		}
+
+		assert(FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot));
+		FPerThreadFreeBlockLists::SetTLS();
+	}
+
+	void ClearAndDisableTLSCachesOnCurrentThread() override
+	{
+		if (/*!UE_MBC_ALLOW_RUNTIME_TWEAKING &&*/ !GMallocBinnedPerThreadCaches)
+		{
+			return;
+		}
+
+		reinterpret_cast<AllocType*>(this)->FlushCurrentThreadCacheInternal();
+		FPerThreadFreeBlockLists::ClearTLS();
+	}
+
+	void MarkTLSCachesAsUsedOnCurrentThread() override
+	{
+		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_MarkTLSCachesAsUsedOnCurrentThread);
+
+		if (/*!UE_MBC_ALLOW_RUNTIME_TWEAKING &&*/ !GMallocBinnedPerThreadCaches)
+		{
+			return;
+		}
+
+		FPerThreadFreeBlockLists::LockTLS();
+	}
+
+	void MarkTLSCachesAsUnusedOnCurrentThread() override
+	{
+		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_MarkTLSCachesAsUnusedOnCurrentThread);
+
+		if (/*!UE_MBC_ALLOW_RUNTIME_TWEAKING &&*/ !GMallocBinnedPerThreadCaches)
+		{
+			return;
+		}
+
+		// Will only flush if memory trimming epoch has been bumped while the thread was active.
+		const bool bNewEpochOnly = true;
+		reinterpret_cast<AllocType*>(this)->FlushCurrentThreadCacheInternal(bNewEpochOnly);
+		FPerThreadFreeBlockLists::UnlockTLS();
+	}
+
+	size_t QuantizeSizeCommon(size_t ByteCount, uint32_t Alignment, const AllocType& Alloc) const
+	{
+		static_assert(DEFAULT_ALIGNMENT <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT, "DEFAULT_ALIGNMENT is assumed to be zero"); // used below
+		assert(FMath::IsPowerOfTwo(Alignment));
+		size_t SizeOut;
+		if ((ByteCount <= MAX_SMALL_POOL_SIZE) & (Alignment <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT)) // one branch, not two
+		{
+			SizeOut = Alloc.PoolIndexToBinSize(BoundSizeToPoolIndex(ByteCount, Alloc.MemSizeToPoolIndex));
+			assert(SizeOut >= ByteCount);
+			return SizeOut;
+		}
+
+		// TODO: Handle big allocations
+		return 0;
+	}
+
+	uint32_t BoundSizeToPoolIndex(size_t Size, const uint8_t(&MemSizeToPoolIndex)[1 + (MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)]) const
+	{
+		// MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT
+		// How many times is 2 ^ UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT == 16 is contained
+		// into MAX_SMALL_POOL_SIZE, which is equivalent to MAX_SMALL_POOL_SIZE / (2 ^ UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)
+		// and also is the number of elements in the array MemSizeToPoolIndex[]
+
+		// For any Size it returns the index:
+		// 0		-> 0
+		// [1,  16] -> 1
+		// [17, 32] -> 2
+		// [33, 48] -> 3
+		// etc...
+		// Meaning that any allocation between 1 and 16 goes to the first entry in the MemSizeToPoolIndex table,
+		// between 17 and 32 goes to the second and so on, each index here represents a range of sizes
+		const uint64_t Index = ((Size + UE_MBC_MIN_SMALL_POOL_ALIGNMENT - 1) >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT);
+		assert(Index <= (MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)); // and it should be in the table
+
+		// Now convert the size (encoded in the index) to a specific PoolIndex in one of the hash buckets
+		const uint32_t PoolIndex = uint32_t(MemSizeToPoolIndex[Index]);
+		assert(PoolIndex < NUM_SMALL_POOLS);
+		return PoolIndex;
+	}
+private:
+	FPoolHashBucket* HashBuckets = nullptr;				// Hash buckets for external allocations, reserved in constructor based on the platform constants like page size and virtual address high\low hints
+	FPoolHashBucket* HashBucketFreeList = nullptr;		// Hash buckets for allocations that were allocated outside of the platform constants virtual address high\low hints
 };

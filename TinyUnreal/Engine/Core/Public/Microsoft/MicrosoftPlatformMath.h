@@ -74,5 +74,5 @@ struct FMicrosoftPlatformMathBase
 };
 
 typedef FMicrosoftPlatformMathBase FWindowsPlatformMath;
-typedef FWindowsPlatformMath FPlatformMath;
+// typedef FWindowsPlatformMath FPlatformMath; // TinyUnreal moved to HAL for better intellisense
 #endif

@@ -1,8 +1,8 @@
 ﻿#pragma once
 #include <cstdint>
 #include <cstdlib>
-#include "Windows/WindowsPlatformMemory.h"
 #include "MemoryBase.h"
+#include "PlatformMemory.h"
 
 class FMalloc;
 

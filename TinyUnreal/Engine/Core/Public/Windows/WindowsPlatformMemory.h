@@ -36,5 +36,5 @@ struct FWindowsPlatformMemory : public FGenericPlatformMemory
     static void BinnedFreeToOS(void* Ptr, size_t Size);
 };
 
-typedef FWindowsPlatformMemory FPlatformMemory;
+// typedef FWindowsPlatformMemory FPlatformMemory; // Moved to HAL for better auto completion when auto including
 #endif // BUILD_WINDOWS

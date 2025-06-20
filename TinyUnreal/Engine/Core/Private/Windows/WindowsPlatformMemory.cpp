@@ -1,8 +1,7 @@
-﻿#include "Windows/WindowsPlatformMemory.h"
-#include "Microsoft/MicrosoftPlatformMath.h"
-
-#include <cassert>
+﻿#include <cassert>
 #include <windows.h>
+#include "Windows/WindowsPlatformMemory.h"
+#include "HAL/PlatformMath.h"
 
 /**
  * An asymmetric linked list,

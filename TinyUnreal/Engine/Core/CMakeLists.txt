@@ -1,6 +1,7 @@
 add_library(Core
-        Public/Templates/UnrealTypeTraits.h
-        Public/Templates/AndOrNot.h)
+        Public/Math/UnrealMathUtility.h
+        Public/HAL/PlatformMath.h
+        Public/Templates/AlignmentTemplates.h)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core
@@ -27,6 +28,7 @@ target_sources(
     BASE_DIRS Public
 )
 
+# Adding this allows include files to be added using ""
 target_sources(
     Core
     PRIVATE
@@ -34,22 +36,53 @@ target_sources(
     TYPE HEADERS
     BASE_DIRS Public Private
 )
+
+# Listing all .h and .cpp otherwise CLion intellisense is dumb
 target_sources(
     Core
     PRIVATE
-        Private/CoreLogs.cpp
-        Private/CoreGlobals.cpp
+        Public/Platform.h
+
+        Public/Utf8String.h
         Private/Utf8String.cpp
+
+        Private/CoreLogs.h
+        Private/CoreLogs.cpp
+
+        Public/CoreGlobals.h
+        Private/CoreGlobals.cpp
+
+        Public/Misc/CommandLine.h
         Private/Misc/CommandLine.cpp
+
+        Public/Misc/Parse.h
         Private/Misc/Parse.cpp
+
+        Public/Logging/Log.h
         Private/Logging/Log.cpp
+
+        Public/GenericPlatform/GenericPlatformMemory.h
         Private/GenericPlatform/GenericPlatformMemory.cpp
+
+        Public/GenericPlatform/GenericPlatformTLS.h
+
+        Public/HAL/TinyUnrealMemory.h
         Private/HAL/TinyUnrealMemory.cpp
+
+        Public/HAL/PlatformTLS.h
+        Public/HAL/MallocBinnedCommon.h
+        Public/HAL/PlatformMemory.h
+        Public/HAL/MemoryBase.h
+
+        Public/Templates/UnrealTypeTraits.h
+        Public/Templates/AndOrNot.h
+        Public/Templates/MemoryOps.h
 )
 
 # Make Win32 to use unicode APIs
 # https://www.codeproject.com/Articles/2995/The-Complete-Guide-to-Cplusplus-Strings-Part-I-Win
 if(BUILD_WINDOWS)
+    # Enable windows unicode types
     target_compile_definitions(Core
         PRIVATE     BUILD_WINDOWS UNICODE _UNICODE
         INTERFACE   BUILD_WINDOWS UNICODE _UNICODE
@@ -57,8 +90,13 @@ if(BUILD_WINDOWS)
     target_sources(
         Core
         PRIVATE
+            Public/Windows/WindowsPlatformTLS.h
             Private/Windows/WindowsPlatformTLS.cpp
+
+            Public/Windows/WindowsPlatformMemory.h
             Private/Windows/WindowsPlatformMemory.cpp
+
+            Public/Microsoft/MicrosoftPlatformMath.h
             Private/Microsoft/MicrosoftPlatformMath.cpp
     )
 endif()

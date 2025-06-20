@@ -37,5 +37,5 @@ struct FWindowsPlatformTLS : public FGenericPlatformTLS
     static void FreeTlsSlot(uint32_t SlotIndex);
 };
 
-typedef FWindowsPlatformTLS FPlatformTLS;
+// typedef FWindowsPlatformTLS FPlatformTLS; // Moved to HAL for better auto complete
 #endif

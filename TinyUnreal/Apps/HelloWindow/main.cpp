@@ -5,11 +5,13 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
 #include "HAL/PlatformApplicationMisc.h"
+#include "Templates/MemoryOps.h"
 #include "HAL/PlatformMemory.h"
 #include "HAL/PlatformTLS.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Logging/Log.h"
+#include "Templates/AlignmentTemplates.h"
 #include "Templates/AndOrNot.h"
 
 namespace
@@ -139,6 +141,38 @@ int main(int32_t ArgCount, char** Args)
         int32_t TotalBytes = MyString.Len();
         int32_t CodePointsLen = MyString.CodePointsLen();
     }
+
+	// Alignment
+    {
+    	int32_t Value = 0;
+    	uint64_t AlignmentRequired = 4;
+	    int32_t Alignment = Align(Value, AlignmentRequired);
+    	TINY_LOG(
+			LogHelloWindow,
+			ELogVerbosity::Log,
+			"Value: %d, Alignment: %d",
+			Value,
+			Alignment);
+    }
+
+	// Default construct
+	{
+    	constexpr size_t BufferSize = 24;
+    	void* Buffer = malloc(BufferSize);
+
+    	DefaultConstructItems<char>(Buffer, BufferSize);
+
+    	struct FMyStruct
+    	{
+    		char A = 1;
+    		char B = 2;
+    		char C = 4;
+    		char D = 8;
+    	};
+    	DefaultConstructItems<FMyStruct>(Buffer, BufferSize / sizeof(FMyStruct));
+
+    	free(Buffer);
+	}
 
     // Basic window
     {
