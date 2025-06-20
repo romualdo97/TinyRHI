@@ -1,0 +1,24 @@
+﻿if (BUILD_TESTS)
+    # https://google.github.io/googletest/quickstart-cmake.html
+    enable_testing()
+
+    add_executable(
+        CoreTests
+        HAL/MallocBinned2Tests.cpp
+        Templates/TemplatesTests.cpp
+    )
+
+    target_link_libraries(
+        CoreTests
+        PRIVATE
+        GTest::gtest_main
+        Core
+    )
+
+    add_custom_command(TARGET CoreTests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:CoreTests> $<TARGET_RUNTIME_DLLS:CoreTests>
+        COMMAND_EXPAND_LISTS)
+
+    include(GoogleTest)
+    gtest_discover_tests(CoreTests)
+endif ()

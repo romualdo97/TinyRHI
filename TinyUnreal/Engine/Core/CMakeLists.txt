@@ -1,7 +1,4 @@
-add_library(Core
-        Public/Math/UnrealMathUtility.h
-        Public/HAL/PlatformMath.h
-        Public/Templates/AlignmentTemplates.h)
+add_library(Core)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core
@@ -73,10 +70,14 @@ target_sources(
         Public/HAL/MallocBinnedCommon.h
         Public/HAL/PlatformMemory.h
         Public/HAL/MemoryBase.h
+        Public/HAL/PlatformMath.h
 
         Public/Templates/UnrealTypeTraits.h
         Public/Templates/AndOrNot.h
         Public/Templates/MemoryOps.h
+        Public/Templates/AlignmentTemplates.h
+
+        Public/Math/UnrealMathUtility.h
 )
 
 # Make Win32 to use unicode APIs
@@ -101,3 +102,4 @@ if(BUILD_WINDOWS)
     )
 endif()
 
+add_subdirectory(Tests)

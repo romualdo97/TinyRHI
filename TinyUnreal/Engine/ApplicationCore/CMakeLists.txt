@@ -5,7 +5,6 @@ if(BUILD_SHARED_LIBS)
     target_compile_definitions(ApplicationCore PRIVATE BUILD_SHARED_LIBS EXPORT_SHARED_LIB)
 endif()
 
-
 # For library consumers
 target_sources( # Library consumers can include Public/
     ApplicationCore

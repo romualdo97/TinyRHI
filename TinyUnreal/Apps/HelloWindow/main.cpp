@@ -50,29 +50,29 @@ struct FalseType
 
 int main(int32_t ArgCount, char** Args)
 {
-    // Command line
-    {
-        // -HelloWorld -Another=Example -Why=\"Not this\"
-        FCommandLine::InitializeFromMain(ArgCount, Args);
+	 // Command line
+	 {
+	     // -HelloWorld -Another=Example -Why=\"Not this\"
+	     FCommandLine::InitializeFromMain(ArgCount, Args);
 
-        bool bHasHelloWorld = false;
-        FParse::Value(FCommandLine::Get(), FUtf8String{"-HelloWorld"}, bHasHelloWorld);
+	     bool bHasHelloWorld = false;
+	     FParse::Value(FCommandLine::Get(), FUtf8String{"-HelloWorld"}, bHasHelloWorld);
 
-        FUtf8String Another{""};
-        FParse::Value(FCommandLine::Get(), FUtf8String{"-Another"}, Another);
+	     FUtf8String Another{""};
+	     FParse::Value(FCommandLine::Get(), FUtf8String{"-Another"}, Another);
 
-        FUtf8String Why{""};
-        FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
-    }
+	     FUtf8String Why{""};
+	     FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
+	 }
 
-    // Logger
-    {
-        FLogger::Initialize();
+	 // Logger
+	 {
+	     FLogger::Initialize();
 
-        TINY_LOG(LogHelloWindow, ELogVerbosity::Error, "Hello Error!");
-        TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Hello Log");
-        TINY_LOG(LogHelloWindow, ELogVerbosity::Verbose, "Hello Verbose");
-    }
+	     TINY_LOG(LogHelloWindow, ELogVerbosity::Error, "Hello Error!");
+	     TINY_LOG(LogHelloWindow, ELogVerbosity::Log, "Hello Log");
+	     TINY_LOG(LogHelloWindow, ELogVerbosity::Verbose, "Hello Verbose");
+	 }
 
 	{
     	int Result = TNot<TOr<FalseType, TrueType, FalseType>>::Value;

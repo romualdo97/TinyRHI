@@ -14,11 +14,11 @@ target_link_libraries(HelloWindow PRIVATE ApplicationCore VulkanRHI)
 # https://gcc.gnu.org/onlinedocs/gccint/Libgcc.html
 # https://gcc.gnu.org/onlinedocs/gcc-12.3.0/gcc/Link-Options.html
 # https://stackoverflow.com/questions/40676193/what-is-libc-and-libstdc
-if (${CMAKE_CXX_COMPILER_ID} STREQUAL GNU)
-    target_link_options(HelloWindow PRIVATE -static -static-libgcc -static-libstdc++)
+#if (${CMAKE_CXX_COMPILER_ID} STREQUAL GNU)
+#    target_link_options(HelloWindow PRIVATE -static -static-libgcc -static-libstdc++)
 #elseif (${CMAKE_CXX_COMPILER_ID} STREQUAL MSVC)
 #    target_link_options(HelloWindow PRIVATE -static -static-libgcc -static-libstdc++)
-endif()
+#endif()
 
 # Copy dependency DLLs into the exe folder
 # https://stackoverflow.com/questions/6594796/how-do-i-make-cmake-output-into-a-bin-dir
