@@ -172,14 +172,23 @@ private:
 	// Forward declares.
 	struct Private;
 
-	/** Information about a piece of free memory. */
+	/**
+	 * Information about a piece of free memory. i.e. memory that is available to fulfill a Malloc request
+	 * it encodes a linear array of bins of the same size (for small allocations) or a single bin that was
+	 * returned back by the thread caches
+	 *
+	 * The first 16 bytes (sizeof(FFreeBlock)) of the block (of 64KB) is the header of the block (or the pool) and
+	 * will be preserved (never returned to client code), an allocation from this block will return the successive bins
+	 * that are located after the header.
+	 *
+	 * When this object represents a single bin (that was returned back from the thread caches), the FFreeBlock
+	 * itself can be returned to fulfill future allocations, which forces by design this object
+	 * to not be bigger than 16 bytes (the min bin size for small allocations).
+	 */
 	struct FFreeBlock
 	{
 		/**
-		 * A piece of memory that is free and available to fulfill a Malloc request, it encodes a linear array of bins
-		 * of the same size (for small allocations) or a single large allocation, when this is a linear array of bins and
-		 * there's only one element left in the block we return `this` object to fulfill the allocation, which forces this object
-		 * to not be bigger than 16 bytes (the min alloc size for small allocations).
+		 * Construct a free block of memory
 		 * @param InPageSize The size of this block of memory, 64kb in windows if this is freshly created block, or the size of
 		 * single bin if this represent a block that was returned to the allocator from the caches (thread local and thread shared)
 		 * @param InBinSize The size of all bins in this block of memory
@@ -193,14 +202,23 @@ private:
 			, NextFreeBlock(nullptr)
 		{
 			assert(InPoolIndex < std::numeric_limits<uint8_t>::max() && InBinSize <= std::numeric_limits<uint16_t>::max());
-			NumFreeBins = InPageSize / InBinSize; // How many bins are in this block?
-			if (NumFreeBins * InBinSize + sizeof(FFreeBlock) > InPageSize) // TODO confirm, Mark one bin as used, which will be used as header to track status of other bins in the block
+
+			// How many bins are in this block? The remainder of the division is considered slack memory (a leftover that is not used)
+			NumFreeBins = InPageSize / InBinSize;
+
+			// If an extra 16 bytes doesn't fit in the slack memory of this block (16 byte is the min bin size and the sizeof(FFreeBlock))
+			if (NumFreeBins * InBinSize + sizeof(FFreeBlock) > InPageSize)
 			{
-				NumFreeBins--;
+				NumFreeBins--; // Consume one of the free bins to use as the footer of this FFreeBlock
 			}
-			assert(NumFreeBins * InBinSize + sizeof(FFreeBlock) <= InPageSize); // Size of all bind cannot be bigger than the size of a page
+
+			// NumFreeBins + SizeOfFooter must fit in a page
+			assert(NumFreeBins * InBinSize + sizeof(FFreeBlock) <= InPageSize);
 		}
 
+		/**
+		 * Num of available bins in this free block
+		 */
 		[[nodiscard]] uint32_t GetNumFreeBins() const
 		{
 			return NumFreeBins;
@@ -211,12 +229,24 @@ private:
 			--NumFreeBins;
 
 			// This is a pointer to a whole 64KB block
+			// - We go this path when returning a freshly allocated block of memory from the PageAllocator
 			if (IsAligned(this, UE_MB2_LARGE_ALLOC))
 			{
+				// | ------- Page Size --------|
+				// | BinA | BinB | BinC | BinD |
+				// 0      1      2      3      4  <<< Location
+				// Expression `(uint8_t*)this + UE_MB2_LARGE_ALLOC` would be location 4 in above diagram
+				// - The block contains 4 bins of the same size
+				// - As there's no slack memory in the block/page, NumFreeBins would be 3 before the initial call of this function (because of the subtraction in the constructor of this object)
+				// - The subtraction at the start of this function will protect against returning BinA the first time that function gets called
+				// - Expression `(NumFreeBins + 1)` is used to start returning after the header/start of the block i.e. first BinB, then BinC, then BinD
+				// - BinA is the memory that holds the representation of this object
 				return (uint8_t*)this + UE_MB2_LARGE_ALLOC - (NumFreeBins + 1) * BinSize;
 			}
 
 			// This is a pointer to a single bin within the 64KB block
+			// We go this path when a block is returned to the allocator by means of FMalloc::Free and the returned
+			// bin is no longer cached by the `thread local` nor the `thread shared` cache
 			return (uint8_t*)this + (NumFreeBins * BinSize);
 		}
 
@@ -231,4 +261,159 @@ private:
 		uint32_t NumFreeBins;          // Number of consecutive free bins here, at least 1.
 		FFreeBlock*  NextFreeBlock;    // Next free block in another pool
 	};
+
+	/**
+	 * A list of pools tracking memory that was returned to the client code by means of FMalloc::Malloc,
+	 * this list is stored in a table where each entry represents a bin size, this way we classify pools by bin size.
+	 */
+	struct FPoolList
+	{
+		FPoolList() = default;
+
+		/**
+		 * Clear the head of the contained linked list
+		 */
+		void Clear();
+
+		/**
+		 * Check if there are pools contained in this list
+		 */
+		[[nodiscard]] bool IsEmpty() const;
+
+		/**
+		 * Get the first pool in the contained linked list
+		 */
+		[[nodiscard]] FPoolInfo& GetFrontPool();
+		[[nodiscard]] const FPoolInfo& GetFrontPool() const;
+
+		/**
+		 * Link a new pool to the head of this linked list
+		 * @param Pool The new head of the linked list
+		 */
+		void LinkToFront(FPoolInfo* Pool);
+
+		/**
+		 * Allocate a new block of free memory, associate it with a pool (in a hash bucket) and make the pool the new
+		 * head of this linked list
+		 * @param Allocator A reference to the allocator
+		 * @param Table The table of pool lists containing this object
+		 * @param InPoolIndex The index of this pool list in the table of pool lists
+		 * @return The pool info associated to the freshly created block of free memory
+		 */
+		[[nodiscard]] FPoolInfo& PushNewPoolToFront(FMallocBinned2& Allocator, FPoolTable& Table, uint32_t InPoolIndex);
+
+		/**
+		 * Validate that all active pools have blocks of free memory that can be used, crashes if not
+		 */
+		void ValidateActivePools() const;
+
+		/**
+		 * Validate that exhausted pools don't have any block of free memory available
+		 */
+		void ValidateExhaustedPools() const;
+
+	private:
+		FPoolInfo* Front = nullptr; // Head of the asymmetric linked list of pools
+	};
+
+public:
+	/** Pool table. */
+	struct FPoolTable
+	{
+		FPoolList ActivePools;
+		FPoolList ExhaustedPools;
+		uint32_t BinSize = 0;
+
+		// TODO
+// #if UE_MB2_ALLOCATOR_STATS
+// 		uint32 TotalUsedBins = 0;			// Used to calculated load factor, i.e.:
+// 		uint32 TotalAllocatedBins = 0;		// used bins divided by total bins number in all allocated blocks
+// 		uint32 TotalAllocatedMem = 0;
+// #endif
+
+		std::recursive_mutex Mutex;
+
+		FPoolTable() = default;
+	};
+
+	static bool IsOSAllocation(const void* Ptr)
+	{
+		return IsAligned(Ptr, UE_MB2_LARGE_ALLOC);
+	}
+
+	static FFreeBlock* GetPoolHeaderFromPointer(void* Ptr);
+
+	// =========================================
+	// FMalloc interface.
+	// =========================================
+public:
+	FMallocBinned2();
+	virtual ~FMallocBinned2();
+
+	[[nodiscard]] virtual void* Malloc(SIZE_T Size, uint32_t Alignment) override;
+
+	[[nodiscard]] virtual void* Realloc(void* Ptr, size_t NewSize, uint32_t Alignment) override;
+
+	virtual void Free(void* Ptr) override;
+
+	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
+
+	[[nodiscard]] virtual bool GetAllocationSize(void* Original, size_t& SizeOut) override;
+
+	virtual void Trim(bool bTrimThreadCaches) override;
+
+	[[nodiscard]] virtual bool IsInternallyThreadSafe() const override;
+
+	// =========================================
+	// Internal implementation
+	// =========================================
+protected:
+	static bool UseSmallAlloc(size_t Size, uint32_t Alignment);
+	void* MallocInternal(size_t Size, uint32_t Alignment); // MallocInline in unreal
+	void* MallocSelect(size_t Size, uint32_t Alignment, bool bUseSmallPool);
+	void* MallocSelect(size_t Size, uint32_t Alignment);
+	void* MallocExternalSmall(size_t Size, uint32_t Alignment);
+	void* MallocExternalLarge(size_t Size, uint32_t Alignment);
+
+	void* ReallocInternal(void* Ptr, size_t NewSize, uint32_t Alignment); // ReallocInline in unreal
+	void* ReallocExternal(void* Ptr, size_t NewSize, uint32_t Alignment);
+
+	void FreeInternal(void* Ptr); // FreeInline in unreal
+	void FreeExternal(void* Ptr);
+
+	// =========================================
+	// Utils
+	// =========================================
+public:
+	static void* AllocateMetaDataMemory(size_t Size);
+	static void FreeMetaDataMemory(void* Ptr, size_t Size);
+	void FlushCurrentThreadCacheInternal(bool bNewEpochOnly = false);
+
+private:
+	void CanaryFail(const FFreeBlock* Block) const;
+	void CanaryTest(const FFreeBlock* Block) const;
+
+
+	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const;
+
+	void FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex);
+
+	// void DumpAllocatorStats(class FOutputDevice& Ar) override;
+
+public:
+
+	// Pool tables for different pool sizes
+	FPoolTable SmallPoolTables[UE_MB2_SMALL_POOL_COUNT];
+
+	// TODO
+	// TCachedOSPageAllocator<UE_MB2_MAX_CACHED_OS_FREES, UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT> CachedOSPageAllocator;
+
+	static uint16_t SmallBinSizes[UE_MB2_SMALL_POOL_COUNT];
+	static FMallocBinned2* MallocBinned2;
+
+	// Mapping of sizes to small table indices
+	static uint8_t MemSizeToPoolIndex[1 + (UE_MB2_MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)];
+
+	// The default value of available bins in a free block
+	static constexpr EBlockCanary CurrentCanary = EBlockCanary::Value;
 };

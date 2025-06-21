@@ -3,6 +3,11 @@
 #include "CoreLogs.h"
 #include "Logging/Log.h"
 
+namespace
+{
+	uint32_t GMB2PageSize = 0;
+}
+
 FMallocBinned2::FPoolInfo::FPoolInfo()
 	: Taken(0)
 	, Canary(ECanary::Unassigned)
@@ -116,4 +121,219 @@ void FMallocBinned2::FPoolInfo::ExhaustPoolIfNecessary()
 		FirstFreeBlock = FirstFreeBlock->NextFreeBlock;
 	}
 	assert(!FirstFreeBlock || FirstFreeBlock->GetNumFreeBins() != 0);
+}
+
+void FMallocBinned2::FPoolList::Clear()
+{
+	Front = nullptr;
+}
+
+bool FMallocBinned2::FPoolList::IsEmpty() const
+{
+	return Front == nullptr;
+}
+
+FMallocBinned2::FPoolInfo& FMallocBinned2::FPoolList::GetFrontPool()
+{
+	assert(!IsEmpty());
+	return *Front;
+}
+
+const FMallocBinned2::FPoolInfo& FMallocBinned2::FPoolList::GetFrontPool() const
+{
+	assert(!IsEmpty());
+	return *Front;
+}
+
+void FMallocBinned2::FPoolList::LinkToFront(FPoolInfo* Pool)
+{
+	Pool->Unlink();
+	Pool->Link(Front);
+}
+
+FMallocBinned2::FPoolInfo& FMallocBinned2::FPoolList::PushNewPoolToFront(
+	FMallocBinned2& Allocator,
+	FPoolTable& Table,
+	uint32_t InPoolIndex)
+{
+	// LLM_PLATFORM_SCOPE(ELLMTag::FMalloc); // TODO
+
+	void* FreePtr = nullptr;
+	// { TODO
+	// 	std::scoped_lock Lock(Allocator.ExternalAllocMutex);
+	// 	FreePtr = Allocator.CachedOSPageAllocator.Allocate(GMB2PageSize, FMemory::AllocationHints::SmallPool);
+	// }
+	// if (!FreePtr)
+	// {
+	// 	OutOfMemory(GMB2PageSize);
+	// }
+
+	FFreeBlock* Free = new (FreePtr) FFreeBlock(GMB2PageSize, Table.BinSize, InPoolIndex, Allocator.CurrentCanary);
+	assert(IsAligned(Free, GMB2PageSize));
+
+	// TODO
+	// #if UE_MB2_ALLOCATOR_STATS
+	// 	Table.TotalAllocatedBins += Free->NumFreeBins;
+	// 	Table.TotalAllocatedMem += GMB2PageSize;
+	// 	AllocatedOSSmallPoolMemory.fetch_add((int64)GMB2PageSize, std::memory_order_relaxed);
+	// #endif
+
+	std::scoped_lock Lock(Allocator.ExternalAllocMutex);
+
+	// Create pool
+	FPoolInfo* Result = Internal::GetOrCreatePoolInfo(Allocator, Free, FPoolInfo::ECanary::FirstFreeBlockIsPtr);
+	Result->Link(Front);
+	Result->Taken          = 0;
+	Result->FirstFreeBlock = Free;
+
+	return *Result;
+}
+
+void FMallocBinned2::FPoolList::ValidateActivePools() const
+{
+	for (const FPoolInfo* const* PoolPtr = &Front; *PoolPtr; PoolPtr = &(*PoolPtr)->Next)
+	{
+		const FPoolInfo* Pool = *PoolPtr;
+		assert(Pool->PtrToPrevNext == PoolPtr); // PtrToPrevNext is the object pointing to this pool
+		assert(Pool->FirstFreeBlock); // The node has a free block
+		for (FFreeBlock* Free = Pool->FirstFreeBlock; Free; Free = Free->NextFreeBlock)
+		{
+			assert(Free->GetNumFreeBins() > 0);
+		}
+	}
+}
+
+void FMallocBinned2::FPoolList::ValidateExhaustedPools() const
+{
+	for (const FPoolInfo* const* PoolPtr = &Front; *PoolPtr; PoolPtr = &(*PoolPtr)->Next)
+	{
+		const FPoolInfo* Pool = *PoolPtr;
+		assert(Pool->PtrToPrevNext == PoolPtr);
+		assert(!Pool->FirstFreeBlock);
+	}
+}
+
+FMallocBinned2::FFreeBlock* FMallocBinned2::GetPoolHeaderFromPointer(void* Ptr)
+{
+	return nullptr;
+}
+
+FMallocBinned2::FMallocBinned2()
+{
+}
+
+FMallocBinned2::~FMallocBinned2()
+{
+}
+
+void* FMallocBinned2::Malloc(SIZE_T Size, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::Realloc(void* Ptr, size_t NewSize, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void FMallocBinned2::Free(void* Ptr)
+{
+}
+
+size_t FMallocBinned2::QuantizeSize(size_t Count, uint32_t Alignment)
+{
+	return TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::QuantizeSize(Count, Alignment);
+}
+
+bool FMallocBinned2::GetAllocationSize(void* Original, size_t& SizeOut)
+{
+	return TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::GetAllocationSize(Original, SizeOut);
+}
+
+void FMallocBinned2::Trim(bool bTrimThreadCaches)
+{
+	TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::Trim(bTrimThreadCaches);
+}
+
+bool FMallocBinned2::IsInternallyThreadSafe() const
+{
+	return TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::IsInternallyThreadSafe();
+}
+
+bool FMallocBinned2::UseSmallAlloc(size_t Size, uint32_t Alignment)
+{
+	return false;
+}
+
+void* FMallocBinned2::MallocInternal(size_t Size, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment, bool bUseSmallPool)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::MallocExternalLarge(size_t Size, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::ReallocInternal(void* Ptr, size_t NewSize, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void* FMallocBinned2::ReallocExternal(void* Ptr, size_t NewSize, uint32_t Alignment)
+{
+	return nullptr;
+}
+
+void FMallocBinned2::FreeInternal(void* Ptr)
+{
+}
+
+void FMallocBinned2::FreeExternal(void* Ptr)
+{
+}
+
+void FMallocBinned2::CanaryFail(const FFreeBlock* Block) const
+{
+}
+
+void FMallocBinned2::CanaryTest(const FFreeBlock* Block) const
+{
+}
+
+void* FMallocBinned2::AllocateMetaDataMemory(size_t Size)
+{
+	return nullptr;
+}
+
+void FMallocBinned2::FreeMetaDataMemory(void* Ptr, size_t Size)
+{
+}
+
+uint32_t FMallocBinned2::PoolIndexToBinSize(uint32_t PoolIndex) const
+{
+	return 0;
+}
+
+void FMallocBinned2::FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex)
+{
+}
+
+void FMallocBinned2::FlushCurrentThreadCacheInternal(bool bNewEpochOnly)
+{
 }

@@ -37,6 +37,22 @@ constexpr T Align(T Val, uint64_t Alignment)
 }
 
 /**
+ * Aligns a value to the nearest lower multiple of 'Alignment', which must be a power of two.
+ *
+ * @param  Val        The value to align.
+ * @param  Alignment  The alignment value, must be a power of two.
+ *
+ * @return The value aligned down to the specified alignment.
+ */
+template <typename T>
+constexpr T AlignDown(T Val, uint64_t Alignment)
+{
+	static_assert(std::is_integral<T>::value || std::is_pointer<T>::value, "AlignDown expects an integer or pointer type");
+
+	return (T)(((uint64_t)Val) & ~(Alignment - 1));
+}
+
+/**
  * Checks if a pointer is aligned to the specified alignment.
  *
  * @param  Val        The value to align.

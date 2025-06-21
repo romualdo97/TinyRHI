@@ -128,4 +128,13 @@ public:
     virtual void ClearAndDisableTLSCachesOnCurrentThread()
     {
     }
+
+	/**
+	 * Returns if the allocator is guaranteed to be thread-safe and therefore
+	 * doesn't need a unnecessary thread-safety wrapper around it.
+	 */
+	[[nodiscard]] virtual bool IsInternallyThreadSafe() const
+    {
+    	return false;
+    }
 };

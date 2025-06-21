@@ -69,8 +69,10 @@ target_sources(
         Public/HAL/MallocBinned2.h
         Private/HAL/MallocBinned2.cpp
 
-        Public/HAL/PlatformTLS.h
         Public/HAL/MallocBinnedCommon.h
+        Private/HAL/MallocBinnedCommon.cpp
+
+        Public/HAL/PlatformTLS.h
         Public/HAL/PlatformMemory.h
         Public/HAL/MemoryBase.h
         Public/HAL/PlatformMath.h
