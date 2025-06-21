@@ -45,24 +45,27 @@ void* FMallocBinned2::FPoolInfo::AllocateBin()
 void FMallocBinned2::FPoolInfo::Link(FPoolInfo*& PrevNext)
 {
 	// If null this is the first node added to the linked list,
-	// Unreal names the argument `Head` as `PrevNext` which is confusing as hell
 	if (PrevNext)
 	{
-		// Given the linked list `Head -> Other` and the node `this`
-		// - `Other->PtrToPrevNext` will point to `AddressOf(this->Next)`
+		// Given the linked list `A -> Other` and the node `this`
+		// - Assume `A.Next` is a pointer to `Other`
+		// - Assume `PrevNext == A.Next`
+		// - Note that A.Next == PrevNext == AddressOf(Other)
+		// - Note that accesses to `PrevNext` via `->` operator is the same as accessing `Other`
+		// - Line below is: `Other->PtrToPrevNext` will point to `AddressOf(this->Next)`
 		PrevNext->PtrToPrevNext = &Next;
 	}
 
-	// Given the linked list `Head -> Other` and the node `this`
+	// Given the linked list `A -> Other` and the node `this`
 	// - `this->Next` will point to `Other`
 	Next            = PrevNext;
 
-	// Given the linked list `Head -> Other` and the node `this`
-	// - `this->PtrToPrevNext` will point to AddressOf(Head)
+	// Given the linked list `A -> Other` and the node `this`
+	// - `this->PtrToPrevNext` will point to AddressOf(A.Next) which is a location inside node `A` (or possibly the `Head` pointer)
 	PtrToPrevNext   = &PrevNext;
 
-	// Given the linked list `Head -> Other` and the node `this`
-	// - `Head` will point to `this`
+	// Given the linked list `A -> Other` and the node `this`
+	// - `A.Next` will point to `this`
 	PrevNext        = this;
 }
 
@@ -80,4 +83,37 @@ void FMallocBinned2::FPoolInfo::Unlink()
 	// Given the linked list `Head -> Prev -> this -> Other`
 	// Update `Prev->Next` to be `Other == this->Next`
 	*PtrToPrevNext = Next;
+}
+
+size_t FMallocBinned2::FPoolInfo::GetOSRequestedBytes() const
+{
+	return size_t(AllocSize) << UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT;
+}
+
+size_t FMallocBinned2::FPoolInfo::GetOsAllocatedBytes() const
+{
+	CheckCanary(ECanary::FirstFreeBlockIsOSAllocSize);
+	return reinterpret_cast<size_t>(FirstFreeBlock);
+}
+
+void FMallocBinned2::FPoolInfo::SetOSAllocationSizes(size_t InRequestedBytes, UPTRINT InAllocatedBytes)
+{
+	CheckCanary(ECanary::FirstFreeBlockIsOSAllocSize);
+	assert(InRequestedBytes != 0);                // Shouldn't be pooling zero byte allocations
+	assert(InAllocatedBytes >= InRequestedBytes); // We must be allocating at least as much as we requested
+	// assert(IsSupportedSize(InRequestedBytes)); // TODO We must be allocating a size we can store
+
+	// How many times is 2^MIN_SMALL_POOL_ALIGNMENT contained in the requested bytes
+	// InRequestedBytes / 2^MIN_SMALL_POOL_ALIGNMENT
+	AllocSize      = uint32_t(InRequestedBytes >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT);
+	FirstFreeBlock = reinterpret_cast<FFreeBlock*>(InAllocatedBytes);
+}
+
+void FMallocBinned2::FPoolInfo::ExhaustPoolIfNecessary()
+{
+	if (FirstFreeBlock->GetNumFreeBins() == 0)
+	{
+		FirstFreeBlock = FirstFreeBlock->NextFreeBlock;
+	}
+	assert(!FirstFreeBlock || FirstFreeBlock->GetNumFreeBins() != 0);
 }

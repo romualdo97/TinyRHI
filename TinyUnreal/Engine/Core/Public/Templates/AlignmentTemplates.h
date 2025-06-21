@@ -35,3 +35,19 @@ constexpr T Align(T Val, uint64_t Alignment)
 	// We're making the lowest bits zero to align
 	return (T)(((uint64_t)Val + Alignment - 1) & ~(Alignment - 1));
 }
+
+/**
+ * Checks if a pointer is aligned to the specified alignment.
+ *
+ * @param  Val        The value to align.
+ * @param  Alignment  The alignment value, must be a power of two.
+ *
+ * @return true if the pointer is aligned to the specified alignment, false otherwise.
+ */
+template <typename T>
+constexpr bool IsAligned(T Val, uint64_t Alignment)
+{
+	static_assert(std::is_integral<T>::value || std::is_pointer<T>::value, "IsAligned expects an integer or pointer type");
+
+	return !((uint64_t)Val & (Alignment - 1));
+}
