@@ -25,14 +25,16 @@ target_link_libraries(HelloWindow PRIVATE ApplicationCore VulkanRHI)
 add_custom_command(TARGET HelloWindow POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:HelloWindow> $<TARGET_RUNTIME_DLLS:HelloWindow>
     COMMAND_EXPAND_LISTS)
+add_custom_command(TARGET HelloWindow POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:HelloWindow> ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+    COMMAND_EXPAND_LISTS)
 
 # How to copy DLL files into the same folder as the executable using CMake?
 # https://stackoverflow.com/questions/10671916/how-to-copy-dll-files-into-the-same-folder-as-the-executable-using-cmake
-#install(
-#    FILES
-#    $<TARGET_RUNTIME_DLLS:HelloWorld>
-#    TYPE BIN
-#    DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
-#install(
-#    TARGETS
-#    HelloWorld)
+install(
+    FILES
+    $<TARGET_RUNTIME_DLLS:HelloWindow>
+    TYPE BIN)
+install(
+    TARGETS
+    HelloWindow)

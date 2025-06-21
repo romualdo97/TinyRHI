@@ -1,7 +1,5 @@
 ﻿if (BUILD_TESTS)
     # https://google.github.io/googletest/quickstart-cmake.html
-    enable_testing()
-
     add_executable(
         CoreTests
         HAL/MallocBinned2Tests.cpp
@@ -17,6 +15,10 @@
 
     add_custom_command(TARGET CoreTests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:CoreTests> $<TARGET_RUNTIME_DLLS:CoreTests>
+        COMMAND_EXPAND_LISTS)
+
+    add_custom_command(TARGET CoreTests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:CoreTests> ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
         COMMAND_EXPAND_LISTS)
 
     include(GoogleTest)
