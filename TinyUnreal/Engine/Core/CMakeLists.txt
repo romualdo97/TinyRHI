@@ -66,6 +66,9 @@ target_sources(
         Public/HAL/TinyUnrealMemory.h
         Private/HAL/TinyUnrealMemory.cpp
 
+        Public/HAL/MallocBinned2.h
+        Private/HAL/MallocBinned2.cpp
+
         Public/HAL/PlatformTLS.h
         Public/HAL/MallocBinnedCommon.h
         Public/HAL/PlatformMemory.h

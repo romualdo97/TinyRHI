@@ -27,7 +27,7 @@
 // 		D. FFreeBlockList
 //			Description:
 
-#define AGGRESSIVE_MEMORY_SAVING 1
+#define AGGRESSIVE_MEMORY_SAVING 1 // TODO: Move to cmake
 #if AGGRESSIVE_MEMORY_SAVING
 #	define UE_DEFAULT_GMallocBinnedBundleSize			8192
 #else
@@ -707,7 +707,7 @@ protected:
 			return FreeLists[InPoolIndex].PopFromFront(InPoolIndex);
 		}
 
-		bool Free(void* InPtr, uint32 InPoolIndex, uint32 InBinSize)
+		bool Free(void* InPtr, uint32_t InPoolIndex, uint32_t InBinSize)
 		{
 			return FreeLists[InPoolIndex].PushToFront(InPtr, InPoolIndex, InBinSize);
 		}
@@ -911,6 +911,7 @@ protected:
 		assert(PoolIndex < NUM_SMALL_POOLS);
 		return PoolIndex;
 	}
+
 private:
 	FPoolHashBucket* HashBuckets = nullptr;				// Hash buckets for external allocations, reserved in constructor based on the platform constants like page size and virtual address high\low hints
 	FPoolHashBucket* HashBucketFreeList = nullptr;		// Hash buckets for allocations that were allocated outside of the platform constants virtual address high\low hints
