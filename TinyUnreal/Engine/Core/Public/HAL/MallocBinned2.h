@@ -26,7 +26,7 @@ enum class EBlockCanary : uint8_t
  * Allocator contains 2 level caches for quick re-use of previously returned memory, first a thread local cache,
  * then a cache that is shared between all threads using a cache friendly and thread safe with non locking mechanism.
  */
-class FMallocBinned2 : public TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>
+class FMallocBinned2 : public TMallocBinnedCommon<FMallocBinned2, UE_MB2_SMALL_POOL_COUNT, UE_MB2_MAX_SMALL_POOL_SIZE>
 {
 	struct FFreeBlock;
 
@@ -297,7 +297,7 @@ private:
 		 * head of this linked list
 		 * @param Allocator A reference to the allocator
 		 * @param Table The table of pool lists containing this object
-		 * @param InPoolIndex The index of this pool list in the table of pool lists
+		 * @param InPoolIndex The index of the passed `Table` in the table of `FPoolLists`, this table has one entry per each supported bin size, this will be tracked by the FFreeBlock header
 		 * @return The pool info associated to the freshly created block of free memory
 		 */
 		[[nodiscard]] FPoolInfo& PushNewPoolToFront(FMallocBinned2& Allocator, FPoolTable& Table, uint32_t InPoolIndex);
@@ -331,7 +331,7 @@ public:
 // 		uint32 TotalAllocatedMem = 0;
 // #endif
 
-		std::recursive_mutex Mutex;
+		std::recursive_mutex Mutex; // Lock for when we need to update ActivePools or ExhaustedPools
 
 		FPoolTable() = default;
 	};
@@ -368,10 +368,10 @@ public:
 	// Internal implementation
 	// =========================================
 protected:
-	static bool UseSmallAlloc(size_t Size, uint32_t Alignment);
+	static bool UseSmallAlloc(size_t Size, uint32_t Alignment); // Check if should use small or large malloc
 	void* MallocInternal(size_t Size, uint32_t Alignment); // MallocInline in unreal
-	void* MallocSelect(size_t Size, uint32_t Alignment, bool bUseSmallPool);
-	void* MallocSelect(size_t Size, uint32_t Alignment);
+	void* MallocSelect(size_t Size, uint32_t Alignment, bool bUseSmallPool);  // Calls large or small malloc depending
+	void* MallocSelect(size_t Size, uint32_t Alignment); // Calls large or small malloc depending on UseSmallMalloc()
 	void* MallocExternalSmall(size_t Size, uint32_t Alignment);
 	void* MallocExternalLarge(size_t Size, uint32_t Alignment);
 

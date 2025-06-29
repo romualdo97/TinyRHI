@@ -8,6 +8,138 @@ namespace
 	uint32_t GMB2PageSize = 0;
 }
 
+/**
+ * A bin is a piece of memory of fixed size that is returned to client code to fulfill a `FMalloc::Malloc` request,
+ * the possible sizes of a bin are listed below.
+ *
+ * MallocBinned2 lazily creates blocks of 64KB (Win allocation granularity)
+ * for each one of these bins depending on the malloc request. for example, given the following sequence of requests:
+ *
+ * ```
+ * FMalloc::Malloc(1)	->	FMalloc::Malloc(2)	->	FMalloc::Malloc(8)	->	FMalloc::Malloc(20)	->	FMalloc::Malloc(16)
+ * + Creates FreeBlockA		+ Takes a bin from		+ Takes a bin from		+ Creates FreeBlockB	+ Takes a bin from
+ * of size 64KB				FreeBlockA				FreeBlockA				of size 64KB			FreeBlockA
+ * + Partitioned by															+ Partitioned by
+ * bins of 16 bytes															bins of 32 bytes
+ * Then takes a bin															Then takes a bin
+ * from	FreeBlockA															from FreeBlockB
+ * ```
+ *
+ * The slack memory of a block (aka page) is the unused memory caused by the selected partition of the block,
+ * for example:
+ * - For 16 byte bins 65536 / 16 = 4096 and 65536 % 16 = 0, meaning that the block has no slack
+ * - For 48 byte bins 65536 / 48 = 1365.33333 and 65536 % 48 = 16, meaning that the block has 16 bytes of slack
+ *
+ * The slack memory is interpreted to be in the start of a block, additionally first 16 bytes of
+ * each block are reserved for a block header, ideally overlapping (slack and header), if there's no
+ * slack or slack is smaller than 16 bytes, then the first bin of the block is taken to put the header.
+ *
+ * In a freshly created block, bins are returned to client requests from lower to higher addresses,
+ * once client code `FMalloc::Free` a block, the bin is re-interpreted as a BundleNode in order to be owned by a
+ * thread local cache (in the thread doing the free operation), see FPerThreadFreeBlockLists, this cache can
+ * fulfill subsequent malloc requests that originate in the same thread. If the thread local cache is
+ * full, previously cached BundleNodes will be flushed into a thread shared cache (TGlobalRecycler) that is implemented
+ * using a cache friendly and thread safe non locking algorithm, if the thread shared cache is full, previously cached
+ * FBundleNode will be re-interpreted individually as a FFreeBlock and linked to the FPoolInfo book-keeping the address
+ * of the bin, see FPoolInfo->FirstFreeBlock (this can potentially affect spatial locality given certain Malloc/Free patterns).
+ *
+ * When freeing memory and after flushing thread-local and thread-shared caches is possible that a block gets back all their bins,
+ * in this case the block is returned to the page allocator, which can potentially return the block to the operating system,
+ *
+ * Finally, consider that each managed location of memory is inherently book-keep-ed a FPoolInfo object as follow:
+ * - A number X of FHashBuckets are created depending on the installed physical memory,
+ * this is a hash table that will track the availability of blocks in a range W of virtual memory
+ *		- Available means memory that is not owned by any thread cache nor the client code
+ * - Each bucket lazily contains a block of FPoolInfo objects e.g. 65536 / sizeof(FPoolInfo)
+ * - Each pool book keeps the available status of 65536 bytes of managed memory
+ * - A certain bucket will have collision when managed memory is in different ranges W
+ *
+ * Managed memory address can be decomposed as sequence of binary digits `CHPB`, where:
+ * B: Sequence of 16 bits (2**16 == 65536), represents a byte in (B)lock of managed memory
+ * P: Sequence of 11 bits (2**16 / sizeof(FPoolInfo) == 2**16 / 32 == 2048 == 2**11), represents an index in an array of (P)ool objects
+ * H: Sequence of M bits, calculated depending on the available physical memory, represents an index in an array of (B)ucket objects in the hash table
+ * C: Sequence of N bits, calculated as 64bits - NumOfBits(B, P, H), identifies a given (C)ollision in a hash table bucket
+ *	  for example, 0HPB and 1HPB are two managed addresses that collide into the first bucket of the hash table
+ *
+ * Unreal Says: Bin sizes are based around getting the maximum amount of allocations per pool,
+ * with as little alignment waste as possible. Bin sizes should
+ * be close to even divisors of the system page size, and well distributed.
+ * They must be 16-byte aligned as well.
+ */
+constexpr uint16_t SmallBinSizesInternal[] =
+{
+	//	Bin			|	Page (64KB) partitions	|	Slack leftover per page (64KB)	|	First bin is header
+		16, 		//	4096					|	0								|	true
+		32, 		//	2048					|	0								|	true
+		48, 		//	1365					|	16								|	false
+		64, 		//	1024					|	0								|	true
+		80, 		//	819						|	16								|	false
+		96, 		//	682						|	64								|	false
+		112,		//	585						|	16								|	false
+		128,		//	512						|	0								|	true
+		144,		//	455						|	16								|	false
+		160,		//	409						|	96								|	false
+		176,		//	372						|	64								|	false
+		192,		//	341						|	64								|	false
+		208,		//	315						|	16								|	false
+		256,		//	256						|	0								|	true
+		288,		//	227						|	160								|	false
+		320,		//	204						|	256								|	false
+		384,		//	170						|	256								|	false
+		448,		//	146						|	128								|	false
+		512,		//	128						|	0								|	true
+		560,		//	117						|	16								|	false
+		624,		//	105						|	16								|	false
+		720,		//	91						|	16								|	false
+		816,		//	80						|	256								|	false
+		912,		//	71						|	784								|	false
+		1024-16,	//	65						|	16								|	false
+		1168,		//	56						|	128								|	false
+		1392,		//	47						|	112								|	false
+		1520,		//	43						|	176								|	false
+		1680,		//	39						|	16								|	false
+		1872,		//	35						|	16								|	false
+		2048-16,	//	32						|	512								|	false
+		2256,		//	29						|	112								|	false
+		2608,		//	25						|	336								|	false
+		2976,		//	22						|	64								|	false
+		3264,		//	20						|	256								|	false
+		3632,		//	20						|	896								|	false
+		4096-16,	//	16						|	256								|	false
+		4368,		//	15						|	16								|	false
+		4672,		//	14						|	128								|	false
+		5040,		//	13						|	16								|	false
+		5456,		//	12						|	64								|	false
+		5952,		//	11						|	64								|	false
+		6544,		//	10						|	96								|	false
+		7280,		//	9						|	16								|	false
+		8192-16,	//	8						|	128								|	false
+		9360,		//	7						|	16								|	false
+		10912,		//	6						|	64								|	false
+		13104,		//	5						|	16								|	false
+};
+
+
+struct FMallocBinned2::Private
+{
+	// TODO
+	// Global thread shared cache
+	// static MallocBinnedPrivate::TGlobalRecycler<UE_MB2_SMALL_POOL_COUNT> GGlobalRecycler;
+
+	/**
+	 * Return the cached memory to the block of free blocks, a cached piece of memory is re-interpreted as a bundle,
+	 * the bundle can be cached by the thread local cache or thread shared cache.
+	 * @param Allocator Reference to the allocator
+	 * @param BundlesToRecycle The bundle that we want to return to the free block list in the pool
+	 * @param InBinSize The size of this bin (which is the same memory returned to client code by Malloc and here is re-interpreted as a Bundle)
+	 * @param InPoolIndex The index of the PoolInfo in the `HashBucket.FirstPool` array tracking this piece of memory
+	 */
+	static void FreeBundles(FMallocBinned2& Allocator, FBundleNode* BundlesToRecycle, uint32_t InBinSize, uint32_t InPoolIndex)
+	{
+		// TODO
+	}
+};
+
 FMallocBinned2::FPoolInfo::FPoolInfo()
 	: Taken(0)
 	, Canary(ECanary::Unassigned)
@@ -16,6 +148,7 @@ FMallocBinned2::FPoolInfo::FPoolInfo()
 	, Next(nullptr)
 	, PtrToPrevNext(nullptr)
 {
+
 }
 
 void FMallocBinned2::FPoolInfo::CheckCanary(ECanary ShouldBe) const
@@ -220,6 +353,11 @@ FMallocBinned2::FFreeBlock* FMallocBinned2::GetPoolHeaderFromPointer(void* Ptr)
 
 FMallocBinned2::FMallocBinned2()
 {
+	static bool bOnce = false;
+	assert(!bOnce); // Unreal Says: This is now a singleton-like thing and you cannot make multiple copies
+	bOnce = true;
+
+	FMemory::Memcpy(SmallBinSizes, SmallBinSizesInternal);
 }
 
 FMallocBinned2::~FMallocBinned2()
@@ -257,32 +395,139 @@ void FMallocBinned2::Trim(bool bTrimThreadCaches)
 
 bool FMallocBinned2::IsInternallyThreadSafe() const
 {
-	return TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::IsInternallyThreadSafe();
+	return true;
 }
 
 bool FMallocBinned2::UseSmallAlloc(size_t Size, uint32_t Alignment)
 {
-	return false;
+	// One branch, not two
+	return ((Size <= UE_MB2_MAX_SMALL_POOL_SIZE) &
+		(Alignment <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT)); // If something has an alignment greater than 16, it's considered a large allocation
+	// Only allocate from the small pools if the size is small enough and the alignment isn't crazy large.
+	// With large alignments, we'll waste a lot of memory allocating an entire page, but such alignments are highly unlikely in practice.
 }
 
 void* FMallocBinned2::MallocInternal(size_t Size, uint32_t Alignment)
 {
-	return nullptr;
+	// Only allocate from the small pools if the size is small enough and the alignment isn't crazy large.
+	// With large alignments, we'll waste a lot of memory allocating an entire page, but such alignments are highly unlikely in practice.
+	const bool bUseSmallPool = UseSmallAlloc(Size, Alignment);
+	if (bUseSmallPool)
+	{
+		// Try to fulfill the allocation request from the thread local cache
+		FPerThreadFreeBlockLists* Lists = GMallocBinnedPerThreadCaches ? FPerThreadFreeBlockLists::Get() : nullptr;
+		if (Lists) // TODO: Why resharper says that THIS condition is always false?
+		{
+			const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
+			if (void* Result = Lists->Malloc(PoolIndex))
+			{
+#if UE_MB2_ALLOCATOR_STATS
+				// TODO
+				// const uint32_t BinSize = PoolIndexToBinSize(PoolIndex);
+				// Lists->AllocatedMemory += BinSize;
+#endif
+				return Result;
+			}
+		}
+	}
+
+	// Call small or large malloc
+	return MallocSelect(Size, Alignment, bUseSmallPool);
 }
 
 void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment, bool bUseSmallPool)
 {
-	return nullptr;
+	if (!bUseSmallPool)
+	{
+		// bUseSmallPool = PromoteToLargerBin(Size, Alignment, *this); TODO
+	}
+
+	if (bUseSmallPool)
+	{
+		return MallocExternalSmall(Size, Alignment);
+	}
+
+	return MallocExternalLarge(Size, Alignment);
 }
 
 void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment)
 {
-	return nullptr;
+	return MallocSelect(Size, Alignment, UseSmallAlloc(Size, Alignment));
 }
 
 void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
 {
-	return nullptr;
+	// Try to fulfill the allocation request from the thread local cache
+	const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
+	FPerThreadFreeBlockLists* Lists = GMallocBinnedPerThreadCaches ? FPerThreadFreeBlockLists::Get() : nullptr;
+	if (Lists)
+	{
+		if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
+		{
+			if (void* Result = Lists->Malloc(PoolIndex))
+			{
+#if UE_MB2_ALLOCATOR_STATS
+				// TODO
+				// const uint32_t BinSize = PoolIndexToBinSize(PoolIndex);
+				// Lists->AllocatedMemory += BinSize;
+#endif
+				return Result;
+			}
+		}
+	}
+
+	// TODO
+	// NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned2_MallocExternalSmall);
+
+	// Allocate from small object pool.
+	// Romu> Get the table entry for the given bin size, then add a PoolInfo into the
+	// list of pools tracked by that entry, or fetch an existing non exhausted pool
+	FPoolTable& Table = SmallPoolTables[PoolIndex];
+
+	std::scoped_lock Lock(Table.Mutex);
+	FPoolInfo* Pool;
+	if (!Table.ActivePools.IsEmpty())
+	{
+		// Get an existing PoolInfo from the table entry
+		Pool = &Table.ActivePools.GetFrontPool();
+	}
+	else
+	{
+		// Push a new PoolInfo into the table entry from the HashBucket->FirstPool array (64KB)
+		Pool = &Table.ActivePools.PushNewPoolToFront(*this, Table, PoolIndex);
+	}
+
+	void* Result = Pool->AllocateBin();
+#if UE_MB2_ALLOCATOR_STATS
+	// TODO
+	++Table.TotalUsedBins;
+	AllocatedSmallPoolMemory.fetch_add(Table.BinSize, std::memory_order_relaxed);
+#endif
+
+	// Prefill the thread local cache with some allocations so we are less likely to hit this slow path with the mutex
+	if (GMallocBinnedAllocExtra)
+	{
+		if (Lists)
+		{
+			for (int32_t Index = 0; Index < GMallocBinnedAllocExtra && Pool->HasFreeBin(); Index++)
+			{
+				if (!Lists->Free(Result, PoolIndex, Table.BinSize))
+				{
+					break;
+				}
+				Result = Pool->AllocateBin();
+				// UE_MBC_UPDATE_STATS(++Table.TotalUsedBins); // TODO
+			}
+		}
+	}
+
+	// If no more bins are available, move the PoolInfo into the Exhausted pools linked list
+	if (!Pool->HasFreeBin())
+	{
+		Table.ExhaustedPools.LinkToFront(Pool);
+	}
+
+	return Result;
 }
 
 void* FMallocBinned2::MallocExternalLarge(size_t Size, uint32_t Alignment)
