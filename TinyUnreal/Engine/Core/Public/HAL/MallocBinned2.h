@@ -34,9 +34,14 @@ public:
 	struct FPoolTable;
 
 	/**
-	 * FPoolInfo points to a linked list of FFreeBlock's which represent a
+	 * Book-keeps the "availability" status of a range of memory of 2**16 bytes,
+	 * "available" means memory that can be used by any thread to satisfy a Malloc request,
+	 * in other words, this tracks memory that is not owned by the thread local nor the thread shared caches
+	 * nor the client code.
+	 *
+	 * Available memory is tracked using a linked list of FFreeBlock's which represent a
 	 * sequence of 1 or more free bins (of same size) that can be returned
-	 * by FMallocBinned2::Malloc Initially a FPoolInfo it’s only associated
+	 * by FMallocBinned2::Malloc. Initially a FPoolInfo it’s only associated
 	 * to a single FFreeBlock of 2^16 bytes (if this tracks a block of bins for small allocations)
 	 *
 	 * Implemented as an asymmetric linked list,
@@ -317,7 +322,8 @@ private:
 	};
 
 public:
-	/** Pool table. */
+	/** An entry for a table "Pool vs BinSize", it tracks the bin size partitioning
+	 * for the managed memory in a given pool. */
 	struct FPoolTable
 	{
 		FPoolList ActivePools;
@@ -402,18 +408,35 @@ private:
 
 public:
 
-	// Pool tables for different pool sizes
-	FPoolTable SmallPoolTables[UE_MB2_SMALL_POOL_COUNT];
-
-	// TODO
+	/**
+	 * A paged allocator, requests and returns memory to OS in big chunks, caches unused memory
+	 * TODO
+	 */
 	// TCachedOSPageAllocator<UE_MB2_MAX_CACHED_OS_FREES, UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT> CachedOSPageAllocator;
 
-	static uint16_t SmallBinSizes[UE_MB2_SMALL_POOL_COUNT];
-	static FMallocBinned2* MallocBinned2;
+	/**
+	 * Pool tables for different pool sizes, tracks the pools associated to a given bin size
+	 */
+	FPoolTable SmallPoolTables[UE_MB2_SMALL_POOL_COUNT];
 
-	// Mapping of sizes to small table indices
+	/**
+	 * List of supported bin sizes
+	 */
+	static uint16_t SmallBinSizes[UE_MB2_SMALL_POOL_COUNT];
+
+	/**
+	 * Mapping of sizes to small table indices, divides the range [0, UE_MB2_MAX_SMALL_POOL_SIZE] in steps of 16 bytes,
+	 * and associate to each step the upper nearest supported bin size.
+	 */
 	static uint8_t MemSizeToPoolIndex[1 + (UE_MB2_MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)];
 
-	// The default value of available bins in a free block
+	/**
+	 * The default value of available bins in a free block
+	 */
 	static constexpr EBlockCanary CurrentCanary = EBlockCanary::Value;
+
+	/**
+	 * The singleton instance of this object
+	 */
+	static FMallocBinned2* MallocBinned2;
 };

@@ -2,6 +2,15 @@
 #include "CoreLogs.h"
 #include "Logging/Log.h"
 
+#include <cassert>
+
+FGenericPlatformMemory::EMemoryAllocatorToUse FGenericPlatformMemory::AllocatorToUse = EMemoryAllocatorToUse::Binned2;
+
+FMalloc* FGenericPlatformMemory::BaseAllocator()
+{
+	assert(false && "Not implemented");
+}
+
 const FPlatformMemoryConstants& FGenericPlatformMemory::GetConstants()
 {
     TINY_LOG(LogMemory, ELogVerbosity::Error, "FGenericPlatformMemory::GetConstants() not implemented on this platform");

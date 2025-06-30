@@ -1,6 +1,8 @@
 ﻿#pragma once
 #include <cstdint>
 #include <cstdlib>
+#include <type_traits>
+
 #include "MemoryBase.h"
 #include "PlatformMemory.h"
 
@@ -36,6 +38,13 @@ struct FMemory
 	static void* Memcpy(void* Dest, const void* Src, size_t Count)
 	{
 		return FPlatformMemory::Memcpy(Dest, Src, Count);
+	}
+
+	template<class T>
+	static void* Memcpy(T& Dest, const T& Src)
+	{
+		static_assert(!std::is_pointer<T>::value, "For pointers use the three parameters functions");
+		return Memcpy(&Dest, &Src, sizeof(T));
 	}
 
     /**

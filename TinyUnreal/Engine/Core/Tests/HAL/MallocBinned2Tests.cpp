@@ -76,3 +76,41 @@ TEST(MallocBinned2, PoolInfoAsymmetricLinkedList)
 	EXPECT_EQ(NodeB.Next, nullptr);
 	EXPECT_EQ(NodeB.PtrToPrevNext, NodeA_NextAddress);
 }
+
+// Tests MallocBinned2 singleton
+TEST(MallocBinned2, IsSingleton)
+{
+	// Assume that MallocBinned2 is active
+	FPlatformMemory::AllocatorToUse = FPlatformMemory::EMemoryAllocatorToUse::Binned2;
+	FMalloc* AllocatorA = FPlatformMemory::BaseAllocator();
+	FMalloc* AllocatorB = FPlatformMemory::BaseAllocator();
+	EXPECT_EQ(AllocatorA, AllocatorB);
+}
+
+
+// Tests MallocBinned2 singleton
+TEST(MallocBinned2, ThreadSafeSingleton)
+{
+	// Assume that MallocBinned2 is active
+	FPlatformMemory::AllocatorToUse = FPlatformMemory::EMemoryAllocatorToUse::Binned2;
+	static FMalloc* AllocatorA = nullptr;
+	static FMalloc* AllocatorB = nullptr;
+
+	std::thread ThreadA(
+		[]()
+		{
+			AllocatorA = FPlatformMemory::BaseAllocator();
+		});
+
+	std::thread ThreadB(
+		[]()
+		{
+			AllocatorB = FPlatformMemory::BaseAllocator();
+		});
+
+	ThreadA.join();
+	ThreadB.join();
+
+	EXPECT_EQ(AllocatorA, AllocatorB);
+}
+

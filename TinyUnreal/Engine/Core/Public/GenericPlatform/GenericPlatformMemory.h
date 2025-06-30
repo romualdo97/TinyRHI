@@ -55,6 +55,15 @@ typedef FGenericPlatformMemoryConstants FPlatformMemoryConstants;
  */
 struct FGenericPlatformMemory
 {
+	/** Which allocator is being used */
+	enum class EMemoryAllocatorToUse : uint8_t
+	{
+		Binned2 // Newer binned malloc
+	};
+
+	/** Current allocator */
+	static EMemoryAllocatorToUse AllocatorToUse;
+
     /**
      * Returns the active custom allocator, creates one if not previously done
      */

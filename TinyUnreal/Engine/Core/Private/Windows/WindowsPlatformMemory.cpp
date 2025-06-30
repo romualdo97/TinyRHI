@@ -1,11 +1,33 @@
 ﻿#include <cassert>
 #include <windows.h>
 #include "Windows/WindowsPlatformMemory.h"
+
+#include "HAL/MallocBinned2.h"
 #include "HAL/PlatformMath.h"
+
+FMalloc* FWindowsPlatformMemory::CreateAllocator()
+{
+	if (AllocatorToUse == EMemoryAllocatorToUse::Binned2)
+	{
+		// We only have the malloc binned 2 so far, note how this is instanced using the system allocator
+		return new FMallocBinned2();
+	}
+
+	return nullptr;
+}
 
 FMalloc* FWindowsPlatformMemory::BaseAllocator()
 {
-    return nullptr;
+	// Unreal doesn't implement this function like here, which makes this code not thread safe in Unreal, however
+	// they guarantee the thread safety at the FMemory::Malloc > FMemory::MallocExternal > FMemory::GCreateMalloc function
+	// Here Unreal does:
+	// Instance = nullptr; if (Instance) { return Instance |; BigChunkOfCode; return Instance;
+	// Only initialization is thread safe, unreal code can suffer race conditions here, for TinyUnreal we make this
+	// local static initialization thread safe for simplicity
+	// https://learn.microsoft.com/en-us/cpp/build/reference/zc-threadsafeinit-thread-safe-local-static-initialization?view=msvc-170
+	// https://godbolt.org/z/qvrbosevz
+	static FMalloc* Instance = CreateAllocator();
+    return Instance;
 }
 
 const FPlatformMemoryConstants& FWindowsPlatformMemory::GetConstants()
@@ -45,6 +67,11 @@ const FPlatformMemoryConstants& FWindowsPlatformMemory::GetConstants()
 
 void* FWindowsPlatformMemory::BinnedAllocFromOS(size_t Size)
 {
+	// Kernel call to reserve memory
+	// - Reserve is aligned to the current allocation granularity 2*16
+	// - Commit is aligned to the page granularity 2**12
+	// - Reserve | Commit is aligned to the allocation granularity
+	// https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc
     void* Ptr = ::VirtualAlloc(nullptr, Size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     // Unreal inform the Low Level Memory tracker here
     // LLM_IF_ENABLED(FLowLevelMemTracker::Get().OnLowLevelAlloc(ELLMTracker::Platform, Ptr, Size));
@@ -59,3 +86,4 @@ void FWindowsPlatformMemory::BinnedFreeToOS(void* Ptr, size_t Size)
     // Windows maintains the size of allocation internally, so Size is unused
     assert(::VirtualFree(Ptr, Size, MEM_RELEASE));
 }
+

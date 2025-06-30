@@ -34,6 +34,9 @@ struct FWindowsPlatformMemory : public FGenericPlatformMemory
      * @param Size size of the allocation previously passed to BinnedAllocFromOS
      */
     static void BinnedFreeToOS(void* Ptr, size_t Size);
+
+private:
+	static FMalloc* CreateAllocator(); // Unreal doesn't have this, which makes unreal not thread safe at FWindowsPlatformMemory::BaseAllocator()
 };
 
 // typedef FWindowsPlatformMemory FPlatformMemory; // Moved to HAL for better auto completion when auto including

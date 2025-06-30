@@ -17,15 +17,15 @@
 // 		Description: Constants to configure the allocator
 // 2. FMallocBinnedCommonBase
 // 		Description: Container types and fields related to metadata for
-//		tracking memory that was been returned to the allocator
+//		tracking memory that was been returned to the allocator (memory owned by the thread local cache or the thread shared cache)
 // 		A. FBundleNode
 //			Description: Tracks a bin that has been returned to the allocator
 //		B. FPtrToPoolMapping
-//			Description: TODO
+//			Description: Subdivides the virtual memory in different buckets, used to implement a hash table
 //		C. FBundle
-//			Description: TODO
+//			Description: Memory that was returned to the allocator by client code using Free, and now will be owned by a cache
 // 		D. FFreeBlockList
-//			Description:
+//			Description: Manages free bundles in a thread local cache
 
 #define AGGRESSIVE_MEMORY_SAVING 1 // TODO: Move to cmake
 #if AGGRESSIVE_MEMORY_SAVING
@@ -410,7 +410,7 @@ protected:
 	uint64_t NumPoolsPerPage = 0; // Number of AllocType::FPoolInfo per allocator page (64kg)
 	std::recursive_mutex ExternalAllocMutex; // Recursive mutex to protect bins represented as FFreeBlock objects (which are available for any thread to use)
 
-	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (64kb==2**16kb on windows)
+	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows)
     static uint32_t BinnedTlsSlot; // The ThreadLocalStorage slot index used by this allocator
 };
 
@@ -806,7 +806,7 @@ protected:
 	void AllocateHashBuckets()
 	{
 		const uint64_t MaxHashBuckets = PtrToPoolMapping.GetMaxHashBuckets();
-		const uint64_t HashAllocSize = Align(MaxHashBuckets * sizeof(FPoolHashBucket), OsAllocationGranularity); // TODO
+		const uint64_t HashAllocSize = Align(MaxHashBuckets * sizeof(FPoolHashBucket), OsAllocationGranularity); // When 128GB of physical memory 1024 * 32 = 32768 bytes
 		HashBuckets = reinterpret_cast<FPoolHashBucket*>(AllocType::AllocateMetaDataMemory(HashAllocSize));
 		// UE_MBC_UPDATE_STATS(HashMemory += HashAllocSize); // TODO
 		assert(HashBuckets);
