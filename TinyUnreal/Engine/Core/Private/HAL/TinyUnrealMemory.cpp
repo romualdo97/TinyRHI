@@ -2,6 +2,16 @@
 #include "HAL/PlatformMemory.h"
 #include "HAL/MemoryBase.h"
 
+void FMemory::SetupTLSCachesOnCurrentThread()
+{
+	GetMalloc()->SetupTLSCachesOnCurrentThread();
+}
+
+void FMemory::ClearAndDisableTLSCachesOnCurrentThread()
+{
+	GetMalloc()->ClearAndDisableTLSCachesOnCurrentThread();
+}
+
 void* FMemory::Malloc(size_t ByteCount, uint32_t AddressAlignment)
 {
     return GetMalloc()->Malloc(ByteCount, AddressAlignment);

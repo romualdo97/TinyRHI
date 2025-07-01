@@ -35,8 +35,9 @@
 #endif
 
 #if !defined(UE_DEFAULT_GMallocBinnedPerThreadCaches)
-#	define UE_DEFAULT_GMallocBinnedPerThreadCaches		1
+#	define UE_DEFAULT_GMallocBinnedPerThreadCaches			1
 #endif
+// #	define UE_DEFAULT_GMallocBinnedPerThreadCaches		1
 
 #define UE_DEFAULT_GMallocBinnedAllocExtra				32
 #define UE_DEFAULT_GMallocBinnedBundleCount				64
@@ -496,7 +497,7 @@ protected:
 						OutOfMemory(PoolArraySize); // OutOfMemory is fatal and does not return
 					}
 
-					DefaultConstructItems<PoolInfo>(Result, NumPools);
+					DefaultConstructItems<PoolInfo>(Result, NumPools); // NumPools == 2048
 					return reinterpret_cast<PoolInfo*>(Result);
 				};
 
@@ -515,14 +516,14 @@ protected:
 				{
 					Collision->BucketIndex = BucketIndexCollision; // Store a collision index number to distringuish different nodes in the same bucket
 					Collision->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create the pool page
-					// Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true);
 					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
 				}
 
-				// Distinguis this node from the bucket's linked list
+				// Differentiate this node in the bucket's linked list
 				if (Collision->BucketIndex == BucketIndexCollision)
 				{
-					// Collision->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, false);
 					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
 				}
 
@@ -558,11 +559,11 @@ protected:
 			if (!NewBucket->FirstPool)
 			{
 				NewBucket->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create a new PoolPage
-				// NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, true); // TODO
+				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, true);
 			}
 			else
 			{
-				// NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
 			}
 
 			NewBucket->BucketIndex = BucketIndexCollision; // Set the node collision identifier
@@ -611,6 +612,7 @@ protected:
 	{
 		static FPerThreadFreeBlockLists* Get() // TSAN_SAFE
 		{
+#if GMallocBinnedPerThreadCaches
 			// Romu: Get the bins that were returned to this thread local cache,
 			// when client code returns memory to the allocator (via Free), the returned bin is
 			// held by this thread local container, afterwards if the same thread request a bin of similar size
@@ -631,6 +633,8 @@ protected:
 			{
 				return ThreadSingleton;
 			}
+#endif
+
 			return nullptr;
 		}
 
@@ -641,17 +645,17 @@ protected:
 			if (!ThreadSingleton)
 			{
 				// Initialize the object that will handle the local thread cache
-				const int64_t TLSSize = Align(sizeof(FPerThreadFreeBlockLists), AllocType::OsAllocationGranularity);
+				const int64_t TLSSize = Align(sizeof(FPerThreadFreeBlockLists), AllocType::OsAllocationGranularity); // AllocGranularity here is 2*12 == 4096
 
 				ThreadSingleton = new (AllocType::AllocateMetaDataMemory(TLSSize)) FPerThreadFreeBlockLists();
 				// UE_MBC_UPDATE_STATS(TLSMemory.fetch_add(TLSSize, std::memory_order_relaxed)); TODO
 
 				assert(ThreadSingleton);
 				ThreadSingleton->bLockedByOwnerThread = true;
-				// Romu: Lock below it's safe here after the above line (that modified the "critical region")
+				// Romu: Lock below is safe here after the above line (that modified the "critical region")
 				// because it's implemented using an Acquire semantic which means that instructions above
 				// won't be reordered after the instruction below (by the processor or compiler), this is safe on MCA (multi-copy atomic)
-				// architectures like x86_64 (Which guarantes that when a write is visible to one thread other than its originating thread,
+				// architectures like x86_64 (Which guarantees that when a write is visible to one thread other than its originating thread,
 				// it is visible to all other threads), in other words, when a write reaches main memory and becomes visible to another thread
 				// it also means that the write is visible to all other threads
 				// however this code feels kind of risky on non-MCA systems like some specific ARM or PowerPC architectures

@@ -159,14 +159,82 @@ void FMallocBinned2::FPoolInfo::CheckCanary(ECanary ShouldBe) const
 {
 	if (Canary != ShouldBe)
 	{
-		TINY_LOG(LogMemory, ELogVerbosity::Error, "MallocBinned2 Corruption Canary was 0x%x, should be 0x%x", int32_t(Canary), int32_t(ShouldBe));
-		assert(false);
+		TINY_LOG(LogMemory, ELogVerbosity::Fatal, "MallocBinned2 Corruption Canary was 0x%x, should be 0x%x", int32_t(Canary), int32_t(ShouldBe));
 	}
 }
 
 void FMallocBinned2::FPoolInfo::SetCanary(ECanary ShouldBe, bool bPreexisting, bool bGuaranteedToBeNew)
 {
-	// TODO
+	// This is true when the pool is being freed, After a FMalloc::Free or a Trim event,
+	// preexisting means that the pool existed a long time before the call to this->SetCanary,
+	// so this pool tracks memory that was previously modified by client code
+	if (bPreexisting)
+	{
+		// The pool is brand new, which makes no sense for a pre-existing pool
+		if (bGuaranteedToBeNew)
+		{
+			TINY_LOG(
+				LogMemory,
+				ELogVerbosity::Fatal,
+				"MallocBinned2 Corruption Canary was 0x%x, should be 0x%x. This block is both preexisting and guaranteed to be new; which makes no sense.",
+				static_cast<uint32_t>(Canary),
+				static_cast<uint32_t>(ShouldBe));
+		}
+
+		// This pool is about to become unassigned
+		if (ShouldBe == ECanary::Unassigned)
+		{
+			if (Canary != ECanary::FirstFreeBlockIsPtr && Canary != ECanary::FirstFreeBlockIsOSAllocSize)
+			{
+				// A pre-existing pool should be already assigned
+				TINY_LOG(
+					LogMemory,
+					ELogVerbosity::Fatal,
+					"MallocBinned2 Corruption Canary was 0x%x, will be 0x%x. This block should be preexisting and in use.",
+					static_cast<uint32_t>(Canary),
+					static_cast<uint32_t>(ShouldBe));
+			}
+		}
+		else if (ShouldBe != Canary)
+		{
+			// A pre-existing pool should already have a canary and
+			// cannot be changed if is not currently Unassigned (as per above condition)
+			TINY_LOG(
+				LogMemory,
+				ELogVerbosity::Fatal,
+				"MallocBinned2 Corruption Canary was 0x%x, should be 0x%x because this block should be preexisting.",
+				static_cast<uint32_t>(Canary),
+				static_cast<uint32_t>(ShouldBe));
+		}
+	}
+	else
+	{
+		if (bGuaranteedToBeNew)
+		{
+			// Pool not pre-existing and guaranteed to be new, canary should be unassigned
+			if (Canary != ECanary::Unassigned)
+			{
+				TINY_LOG(
+					LogMemory,
+					ELogVerbosity::Fatal,
+					"MallocBinned2 Corruption Canary was 0x%x, will be 0x%x. This block is guaranteed to be new yet is it already assigned.",
+					static_cast<uint32_t>(Canary),
+					static_cast<uint32_t>(ShouldBe));
+			}
+		}
+		else if (Canary != ShouldBe && Canary != ECanary::Unassigned)
+		{
+			// Cannot change the Canary to another status, unless canary is unassigned
+			TINY_LOG(
+				LogMemory,
+				ELogVerbosity::Fatal,
+				"MallocBinned2 Corruption Canary was 0x%x, will be 0x%x does not have an expected value.",
+				static_cast<uint32_t>(Canary),
+				static_cast<uint32_t>(ShouldBe));
+		}
+
+		Canary = ShouldBe;
+	}
 }
 
 bool FMallocBinned2::FPoolInfo::HasFreeBin() const
@@ -296,14 +364,17 @@ FMallocBinned2::FPoolInfo& FMallocBinned2::FPoolList::PushNewPoolToFront(
 	// LLM_PLATFORM_SCOPE(ELLMTag::FMalloc); // TODO
 
 	void* FreePtr = nullptr;
-	// { TODO
-	// 	std::scoped_lock Lock(Allocator.ExternalAllocMutex);
-	// 	FreePtr = Allocator.CachedOSPageAllocator.Allocate(GMB2PageSize, FMemory::AllocationHints::SmallPool);
-	// }
-	// if (!FreePtr)
-	// {
-	// 	OutOfMemory(GMB2PageSize);
-	// }
+	{
+		std::scoped_lock Lock(Allocator.ExternalAllocMutex);
+		FreePtr = Allocator.CachedOSPageAllocator.Allocate(
+			GMB2PageSize,
+			-1 /* FMemory::EAllocationHints::SmallPool  Not Used */);
+	}
+
+	if (!FreePtr)
+	{
+		OutOfMemory(GMB2PageSize);
+	}
 
 	FFreeBlock* Free = new (FreePtr) FFreeBlock(GMB2PageSize, Table.BinSize, InPoolIndex, Allocator.CurrentCanary);
 	assert(IsAligned(Free, GMB2PageSize));
@@ -417,13 +488,9 @@ FMallocBinned2::FMallocBinned2()
 	// GFixedMallocLocationPtr = (FMalloc**)(&MallocBinned2);
 }
 
-FMallocBinned2::~FMallocBinned2()
+void* FMallocBinned2::Malloc(size_t Size, uint32_t Alignment)
 {
-}
-
-void* FMallocBinned2::Malloc(SIZE_T Size, uint32_t Alignment)
-{
-	return nullptr;
+	return MallocInternal(Size, Alignment);
 }
 
 void* FMallocBinned2::Realloc(void* Ptr, size_t NewSize, uint32_t Alignment)
@@ -472,8 +539,8 @@ void* FMallocBinned2::MallocInternal(size_t Size, uint32_t Alignment)
 	if (bUseSmallPool)
 	{
 		// Try to fulfill the allocation request from the thread local cache
-		FPerThreadFreeBlockLists* Lists = GMallocBinnedPerThreadCaches ? FPerThreadFreeBlockLists::Get() : nullptr;
-		if (Lists) // TODO: Why resharper says that THIS condition is always false?
+		FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
+		if (Lists)
 		{
 			const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
 			if (void* Result = Lists->Malloc(PoolIndex))
@@ -514,12 +581,12 @@ void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment)
 
 void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
 {
-	// Try to fulfill the allocation request from the thread local cache
+	// Try to fulfill the allocation request from the thread shared cache
 	const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
-	FPerThreadFreeBlockLists* Lists = GMallocBinnedPerThreadCaches ? FPerThreadFreeBlockLists::Get() : nullptr;
+	FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
 	if (Lists)
 	{
-		// TODO if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
+		// if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
 		{
 			if (void* Result = Lists->Malloc(PoolIndex))
 			{
@@ -621,7 +688,7 @@ void FMallocBinned2::CanaryTest(const FFreeBlock* Block) const
 void* FMallocBinned2::AllocateMetaDataMemory(size_t Size)
 {
 	// LLM_PLATFORM_SCOPE(ELLMTag::FMalloc);
-	Size = Align(Size, OsAllocationGranularity);
+	Size = Align(Size, OsAllocationGranularity); // OsAllocationGranularity == 4096
 	return FPlatformMemory::BinnedAllocFromOS(Size);
 }
 

@@ -13,6 +13,17 @@ class FMalloc;
  */
 struct FMemory
 {
+	/** Some allocators can be given hints to treat allocations differently depending on how the memory is used, it's lifetime etc. */
+	enum class EAllocationHints : uint8_t
+	{
+		None = 0,
+		Default,
+		Temporary,
+		SmallPool,
+
+		Max
+	};
+
 	/** @name Memory functions (wrapper for FPlatformMemory) */
 
 	static void* Memmove(void* Dest, const void* Src, size_t Count)
@@ -62,6 +73,16 @@ struct FMemory
     {
         ::free(Memory);
     }
+
+	/**
+	* Set up TLS caches on the current thread. These are the threads that we can trim.
+	*/
+	static void SetupTLSCachesOnCurrentThread();
+
+	/**
+	* Clears the TLS caches on the current thread and disables any future caching.
+	*/
+	static void ClearAndDisableTLSCachesOnCurrentThread();
 
     /**
      * Allocates memory using the active memory allocator

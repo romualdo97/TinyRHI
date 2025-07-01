@@ -83,7 +83,8 @@ void FWindowsPlatformMemory::BinnedFreeToOS(void* Ptr, size_t Size)
     // Unreal inform the Low Level Memory tracker here
     // LLM_IF_ENABLED(FLowLevelMemTracker::Get().OnLowLevelFree(ELLMTracker::Platform, Ptr));
 
+	// https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
     // Windows maintains the size of allocation internally, so Size is unused
-    assert(::VirtualFree(Ptr, Size, MEM_RELEASE));
+    assert(::VirtualFree(Ptr, 0 /* Size */, MEM_RELEASE) != 0); // Is invalid to pass size when MEM_RELEASE
 }
 

@@ -66,6 +66,9 @@ target_sources(
         Public/HAL/TinyUnrealMemory.h
         Private/HAL/TinyUnrealMemory.cpp
 
+        Private/HAL/Allocators/CachedOSPageAllocator.cpp
+        Public/HAL/Allocators/CachedOSPageAllocator.h
+
         Public/HAL/MallocBinned2.h
         Private/HAL/MallocBinned2.cpp
 
@@ -106,5 +109,11 @@ if(BUILD_WINDOWS)
             Private/Microsoft/MicrosoftPlatformMath.cpp
     )
 endif()
+
+# Common definitions
+target_compile_definitions(Core
+    PRIVATE     PLATFORM_64BITS
+    INTERFACE   PLATFORM_64BITS
+)
 
 add_subdirectory(Tests)

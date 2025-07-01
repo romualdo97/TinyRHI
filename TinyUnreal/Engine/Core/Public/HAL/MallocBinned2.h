@@ -1,5 +1,15 @@
 ﻿#pragma once
 #include "MallocBinnedCommon.h"
+#include "Allocators/CachedOSPageAllocator.h"
+
+#define UE_MB2_MAX_CACHED_OS_FREES (64)
+#if PLATFORM_64BITS
+#	define UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT (64*1024*1024)
+#else
+#	define UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT (16*1024*1024)
+#endif
+
+#define UE_MB2_LARGE_ALLOC					65536		// Alignment of OS-allocated pointer - pool-allocated pointers will have a non-aligned pointer
 
 #if AGGRESSIVE_MEMORY_SAVING
 #	define UE_MB2_MAX_SMALL_POOL_SIZE		(13104)		// Maximum bin size in SmallBinSizesInternal in cpp file
@@ -8,8 +18,6 @@
 #	define UE_MB2_MAX_SMALL_POOL_SIZE		(32768-16)	// Maximum bin size in SmallBinSizesInternal in cpp file
 #	define UE_MB2_SMALL_POOL_COUNT			51
 #endif
-
-#define UE_MB2_LARGE_ALLOC					65536		// Alignment of OS-allocated pointer - pool-allocated pointers will have a non-aligned pointer
 
 // Canary value used in FFreeBlock
 // Unreal has some additional setting here for the fork and pre fork which is specific to linux servers
@@ -111,7 +119,7 @@ public:
 		void CheckCanary(ECanary ShouldBe) const;
 
 		/**
-		 * 
+		 * Update the canary (aka guard) of this pool
 		 * @param ShouldBe The new canary value of this pool
 		 * @param bPreexisting True if this pool is being freed (The piece of memory managed by this pool is all available)
 		 * @param bGuaranteedToBeNew True if this pool has just been created
@@ -354,9 +362,9 @@ public:
 	// =========================================
 public:
 	FMallocBinned2();
-	virtual ~FMallocBinned2();
+	virtual ~FMallocBinned2() = default;
 
-	[[nodiscard]] virtual void* Malloc(SIZE_T Size, uint32_t Alignment) override;
+	[[nodiscard]] virtual void* Malloc(size_t Size, uint32_t Alignment) override;
 
 	[[nodiscard]] virtual void* Realloc(void* Ptr, size_t NewSize, uint32_t Alignment) override;
 
@@ -409,10 +417,9 @@ private:
 public:
 
 	/**
-	 * A paged allocator, requests and returns memory to OS in big chunks, caches unused memory
-	 * TODO
+	 * A paged allocator, requests and returns memory from/to OS in big chunks and caches chunks that were freed
 	 */
-	// TCachedOSPageAllocator<UE_MB2_MAX_CACHED_OS_FREES, UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT> CachedOSPageAllocator;
+	TCachedOSPageAllocator<UE_MB2_MAX_CACHED_OS_FREES, UE_MB2_MAX_CACHED_OS_FREES_BYTE_LIMIT> CachedOSPageAllocator;
 
 	/**
 	 * Pool tables for different pool sizes, tracks the pools associated to a given bin size

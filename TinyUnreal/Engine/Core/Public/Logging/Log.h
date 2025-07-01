@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <cstdio>
 #include <cstdint>
+#include <cassert>
 #include <unordered_map>
 #include "Utf8String.h"
 
@@ -11,6 +12,7 @@ using FLogCategoryId = uint32_t;
 enum class ELogVerbosity : uint8_t
 {
     NoLogging = 0,
+	Fatal,
     Error,
     Log,
     Verbose,
@@ -54,6 +56,10 @@ private:
         fprintf(Output, "] ");                                              \
         fprintf(Output, Format, ##__VA_ARGS__);                             \
         fprintf(Output, "\n");                                              \
+        if (Verbosity == ELogVerbosity::Fatal)								\
+		{																	\
+			assert(false);													\
+		}																	\
     }
 #else // ENABLE_TINY_LOGGING
 #define TINY_LOG(...)
