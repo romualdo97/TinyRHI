@@ -259,7 +259,7 @@ protected:
         /**
          * Tries to push a pointer to managed memory into this cache
          * @param InPtr A pointer to a chunk of memory managed by the allocator
-         * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
+         * @param InPoolIndex The index of this pool in the pool by bin size table
          * @param InBinSize The size of the bin used to satisfy malloc request
          * @return True if the ptr was pushed into this cache, false otherwise
          */
@@ -283,7 +283,7 @@ protected:
 
         /**
          * Check if this cache is full
-         * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
+         * @param InPoolIndex The index of this pool in the pool by bin size table
          * @param InBinSize The size of the bin used to satisfy malloc request
          * @return True if the bundle is not full, false if the full bundle exists and the partial bundle is already full
          */
@@ -297,7 +297,7 @@ protected:
 
         /**
          * Returns the first element from the cache
-         * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
+         * @param InPoolIndex The index of this pool in the pool by bin size table
          * @return A pointer to a bin that can be used to satisfy a FMalloc::Malloc request
          */
         void* PopFromFront(uint32_t InPoolIndex)
@@ -314,7 +314,7 @@ protected:
          * Tries to recycle the FullBundle, if that fails, the FullBundle linked list it's returned for freeing
          * @tparam T A GlobalRecycler type that shares a list of re-usable memory for multiple threads to re-use,
          * it uses a lock-free and cache friendly algorithm.
-         * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
+         * @param InPoolIndex The index of this pool in the pool by bin size table
          * @param InGlobalRecycler The global recycler object
          * @return A linked list of cached memory (the full bundle) if the ptrs cannot be recycled by the global recycler
          */
