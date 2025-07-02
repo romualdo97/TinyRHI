@@ -3,6 +3,8 @@
     add_executable(
         CoreTests
         HAL/MallocBinned2Tests.cpp
+        HAL/PlatformAtomicsTests.cpp
+        Math/UnrealMathUtilityTests.cpp
         Templates/TemplatesTests.cpp
     )
 

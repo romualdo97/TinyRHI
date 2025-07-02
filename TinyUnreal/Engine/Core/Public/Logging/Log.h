@@ -39,28 +39,27 @@ struct FLogger
     static const char* GetCategoryName(FLogCategoryId);
     static bool CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity);
 
-
 private:
     static bool bIsEnabled;
     static std::unordered_map<FLogCategoryId, FLogCategory> LogCategories;
 };
 
 #if ENABLE_TINY_LOGGING
-#define TINY_LOG(CategoryId, Verbosity, Format, ...)                        \
-    if (FLogger::CanPrint(CategoryId, Verbosity))                           \
-    {                                                                       \
-        const char* CategoryName = FLogger::GetCategoryName(CategoryId);    \
-        auto Output = Verbosity == ELogVerbosity::Error ? stderr : stdout;  \
-        fprintf(Output, "[");                                               \
-        fprintf(Output, CategoryName);                                      \
-        fprintf(Output, "] ");                                              \
-        fprintf(Output, Format, ##__VA_ARGS__);                             \
-        fprintf(Output, "\n");                                              \
-        if (Verbosity == ELogVerbosity::Fatal)								\
-		{																	\
-			assert(false);													\
-		}																	\
+#define TINY_LOG(CategoryId, Verbosity, Format, ...)                        									\
+    if (FLogger::CanPrint(CategoryId, Verbosity))                           									\
+    {                                                                       									\
+        const char* CategoryName = FLogger::GetCategoryName(CategoryId);    									\
+        auto Output = Verbosity == ELogVerbosity::Error || Verbosity == ELogVerbosity::Fatal ? stderr : stdout; \
+        fprintf(Output, "[");                                               									\
+        fprintf(Output, CategoryName);                                      									\
+        fprintf(Output, "] ");                                              									\
+        fprintf(Output, Format, ##__VA_ARGS__);                             									\
+        fprintf(Output, "\n");                                              									\
+        if (Verbosity == ELogVerbosity::Fatal)																	\
+		{																										\
+			assert(false);																						\
+		}																										\
     }
 #else // ENABLE_TINY_LOGGING
-#define TINY_LOG(...)
+#define TINY_LOG(CategoryId, Verbosity, Format) assert(Verbosity != ELogVerbosity::Fatal)
 #endif // ENABLE_TINY_LOGGING

@@ -43,7 +43,7 @@ target_sources(
         Public/Utf8String.h
         Private/Utf8String.cpp
 
-        Private/CoreLogs.h
+        Public/CoreLogs.h
         Private/CoreLogs.cpp
 
         Public/CoreGlobals.h
@@ -62,6 +62,7 @@ target_sources(
         Private/GenericPlatform/GenericPlatformMemory.cpp
 
         Public/GenericPlatform/GenericPlatformTLS.h
+        Public/GenericPlatform/GenericPlatformMath.h
 
         Public/HAL/TinyUnrealMemory.h
         Private/HAL/TinyUnrealMemory.cpp
@@ -69,22 +70,25 @@ target_sources(
         Private/HAL/Allocators/CachedOSPageAllocator.cpp
         Public/HAL/Allocators/CachedOSPageAllocator.h
 
-        Public/HAL/MallocBinned2.h
-        Private/HAL/MallocBinned2.cpp
+        Public/HAL/MemoryBase.h
+        Public/HAL/MallocBinnedCommonUtils.h
 
         Public/HAL/MallocBinnedCommon.h
         Private/HAL/MallocBinnedCommon.cpp
 
+        Public/HAL/MallocBinned2.h
+        Private/HAL/MallocBinned2.cpp
+
         Public/HAL/PlatformTLS.h
         Public/HAL/PlatformMemory.h
-        Public/HAL/MemoryBase.h
+        Public/HAL/PlatformAtomics.h
         Public/HAL/PlatformMath.h
-
+        
         Public/Templates/UnrealTypeTraits.h
         Public/Templates/AndOrNot.h
         Public/Templates/MemoryOps.h
         Public/Templates/AlignmentTemplates.h
-
+        
         Public/Math/UnrealMathUtility.h
 )
 
@@ -104,6 +108,8 @@ if(BUILD_WINDOWS)
 
             Public/Windows/WindowsPlatformMemory.h
             Private/Windows/WindowsPlatformMemory.cpp
+
+            Public/Windows/WindowsPlatformAtomics.h
 
             Public/Microsoft/MicrosoftPlatformMath.h
             Private/Microsoft/MicrosoftPlatformMath.cpp

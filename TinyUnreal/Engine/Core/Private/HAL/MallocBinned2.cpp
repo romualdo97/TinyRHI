@@ -1,7 +1,8 @@
 ﻿#include "HAL/MallocBinned2.h"
 
-#include "CoreLogs.h"
+#include "HAL/MallocBinnedCommonUtils.h"
 #include "Logging/Log.h"
+#include "CoreLogs.h"
 
 namespace
 {
@@ -123,12 +124,10 @@ constexpr uint16_t SmallBinSizesInternal[] =
 		13104,		//	5						|	16								|	false
 };
 
-
 struct FMallocBinned2::Private
 {
-	// TODO
 	// Global thread shared cache
-	// static MallocBinnedPrivate::TGlobalRecycler<UE_MB2_SMALL_POOL_COUNT> GGlobalRecycler;
+	static MallocBinnedPrivate::TGlobalRecycler<UE_MB2_SMALL_POOL_COUNT> GGlobalRecycler;
 
 	/**
 	 * Return the cached memory to the block of free blocks, a cached piece of memory is re-interpreted as a bundle,
@@ -143,6 +142,8 @@ struct FMallocBinned2::Private
 		// TODO
 	}
 };
+
+MallocBinnedPrivate::TGlobalRecycler<UE_MB2_SMALL_POOL_COUNT> FMallocBinned2::Private::GGlobalRecycler;
 
 FMallocBinned2::FPoolInfo::FPoolInfo()
 	: Taken(0)
@@ -586,7 +587,7 @@ void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
 	FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
 	if (Lists)
 	{
-		// if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
+		if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
 		{
 			if (void* Result = Lists->Malloc(PoolIndex))
 			{
@@ -703,7 +704,7 @@ void FMallocBinned2::FreeMetaDataMemory(void* Ptr, size_t Size)
 
 uint32_t FMallocBinned2::PoolIndexToBinSize(uint32_t PoolIndex) const
 {
-	return 0;
+	return SmallBinSizes[PoolIndex];
 }
 
 void FMallocBinned2::FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex)

@@ -407,7 +407,6 @@ private:
 	void CanaryFail(const FFreeBlock* Block) const;
 	void CanaryTest(const FFreeBlock* Block) const;
 
-
 	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const;
 
 	void FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex);

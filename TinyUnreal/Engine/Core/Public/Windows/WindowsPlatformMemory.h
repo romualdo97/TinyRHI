@@ -1,7 +1,9 @@
 ﻿#pragma once
-#include <Platform.h>
 #ifdef BUILD_WINDOWS
 #include "GenericPlatform/GenericPlatformMemory.h"
+
+// Prefetch
+#define PLATFORM_CACHE_LINE_SIZE	64
 
 /**
  * Interacts with Win32 memory functions

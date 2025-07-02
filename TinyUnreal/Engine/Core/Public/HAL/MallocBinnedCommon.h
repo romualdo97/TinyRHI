@@ -339,7 +339,7 @@ protected:
          * Obtains a new partial bundle from the global recycler, does nothing if this cache already has a partial node
          * @tparam T A GlobalRecycler type that shares a list of re-usable memory for multiple threads to re-use,
          * it uses a lock-free and cache friendly algorithm.
-         * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
+         * @param InPoolIndex The index of this pool in the pool by bin size table
          * @param InGlobalRecycler The global recycler object
          * @return True if a partial bundle already existed or if a new one was obtained successfully from the global recycler
          */

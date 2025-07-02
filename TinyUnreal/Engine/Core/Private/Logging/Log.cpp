@@ -114,17 +114,22 @@ const char* FLogger::GetCategoryName(FLogCategoryId CategoryId)
 
 bool FLogger::CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity)
 {
+	const auto FoundIterator = LogCategories.find(CategoryId);
+	if (FoundIterator == LogCategories.end())
+	{
+		return false; // Category not found
+	}
+
+	if (Verbosity == ELogVerbosity::Fatal || Verbosity == ELogVerbosity::Error)
+	{
+		return true;
+	}
+
     if (!bIsEnabled)
     {
         return false;
     }
 
-    const auto FoundIterator = LogCategories.find(CategoryId);
-    if (FoundIterator == LogCategories.end())
-    {
-        return false; // Category not found
-    }
-    
     if (Verbosity == ELogVerbosity::NoLogging || FoundIterator->second.Verbosity == ELogVerbosity::NoLogging)
     {
         return false;

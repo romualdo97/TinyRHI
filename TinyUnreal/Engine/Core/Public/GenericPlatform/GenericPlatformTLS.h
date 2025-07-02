@@ -11,7 +11,7 @@
  */
 struct FGenericPlatformTLS
 {
-    static const uint32_t InvalidTlsSlot = 0xFFFFFFFF;
+    static constexpr uint32_t InvalidTlsSlot = 0xFFFFFFFF;
 
     /**
      * Return false if this is an invalid TLS slot

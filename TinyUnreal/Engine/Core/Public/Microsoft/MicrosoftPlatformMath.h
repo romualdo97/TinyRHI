@@ -1,9 +1,10 @@
 ﻿#pragma once
 #ifdef BUILD_WINDOWS
+#include "GenericPlatform/GenericPlatformMath.h"
 #include <cstdint>
 #include <windows.h>
 
-struct FMicrosoftPlatformMathBase
+struct FMicrosoftPlatformMathBase : FGenericPlatformMath
 {
     static uint8_t CountLeadingZeros8(uint8_t Value)
     {

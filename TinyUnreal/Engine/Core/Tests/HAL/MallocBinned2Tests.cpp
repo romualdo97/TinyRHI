@@ -159,3 +159,9 @@ TEST(MallocBinned2, MallocTiming)
 	// TODO: Fix the memory leaks
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
 }
+
+// Test the thread shared cache
+TEST(MallocBinned2, ThreadSharedCache)
+{
+	// TODO
+}
