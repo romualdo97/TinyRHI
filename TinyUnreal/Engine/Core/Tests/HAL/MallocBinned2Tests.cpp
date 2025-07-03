@@ -117,13 +117,16 @@ TEST(MallocBinned2, ThreadSafeSingleton)
 // Malloc timing
 TEST(MallocBinned2, MallocTiming)
 {
+	// Sore pointers in stack to avoid extra dynamic allocation for the test
+	void* Pointers[4096 + 1];
+
 	// Assume that MallocBinned2 is active
 	FPlatformMemory::AllocatorToUse = FPlatformMemory::EMemoryAllocatorToUse::Binned2;
 	FMemory::SetupTLSCachesOnCurrentThread();
 
 	// First allocation ~45us ~56us
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationStartTime = std::chrono::high_resolution_clock::now();
-	void* AllocationA = FMemory::Malloc(8);
+	Pointers[0] = FMemory::Malloc(8);
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds FirstAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(FirstAllocationEndTime - FirstAllocationStartTime);
 
@@ -132,7 +135,7 @@ TEST(MallocBinned2, MallocTiming)
 	{
 		// Local thread allocations ~0us ~2us
 		const std::chrono::time_point<std::chrono::high_resolution_clock> ThreadLocalAllocationStartTime = std::chrono::high_resolution_clock::now();
-		void* AllocationX = FMemory::Malloc(8);
+		Pointers[1 + Count] = FMemory::Malloc(8);
 		const std::chrono::time_point<std::chrono::high_resolution_clock> ThreadLocalAllocationEndTime = std::chrono::high_resolution_clock::now();
 		const std::chrono::microseconds ThreadLocalAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(ThreadLocalAllocationEndTime - ThreadLocalAllocationStartTime);
 		EXPECT_LT(ThreadLocalAllocationDuration, FirstAllocationDuration); // Just added for debugging
@@ -144,7 +147,7 @@ TEST(MallocBinned2, MallocTiming)
 	{
 		// Local thread allocations ~0us ~2us
 		const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationStartTime = std::chrono::high_resolution_clock::now();
-		void* AllocationX = FMemory::Malloc(8);
+		Pointers[1 + 32 + Count] = FMemory::Malloc(8);
 		const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationEndTime = std::chrono::high_resolution_clock::now();
 		const std::chrono::microseconds AllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationEndTime - AllocationStartTime);
 		EXPECT_LT(AllocationDuration, FirstAllocationDuration); // Just added for debugging
@@ -152,11 +155,16 @@ TEST(MallocBinned2, MallocTiming)
 
 	// Exhausted the first pool ~10u ~12u
 	const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallStartTime = std::chrono::high_resolution_clock::now();
-	void* AllocationWithKernelCall = FMemory::Malloc(8);
+	Pointers[4096] = FMemory::Malloc(8);
 	const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds AllocationWithKernelCallDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationWithKernelCallEndTime - AllocationWithKernelCallStartTime);
 
-	// TODO: Fix the memory leaks
+	// TODO: Fix FMallocBinned2 Attempt to free an unrecognized small block 00000001e3000010
+	for (void* Pointer : Pointers)
+	{
+		FMemory::Free(Pointer);
+	}
+
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
 }
 

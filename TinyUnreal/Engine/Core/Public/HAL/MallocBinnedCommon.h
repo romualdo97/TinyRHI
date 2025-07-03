@@ -5,12 +5,14 @@
 #include <atomic>
 #include <mutex>
 #include <vector>
+
+#include "CoreLogs.h"
+#include "HAL/PlatformTLS.h"
+#include "Logging/Log.h"
+#include "Math/UnrealMathUtility.h"
 #include "MemoryBase.h"
 #include "Templates/MemoryOps.h"
-#include "TinyUnrealMemory.h"
 #include "Templates/AlignmentTemplates.h"
-#include "HAL/PlatformTLS.h"
-#include "Math/UnrealMathUtility.h"
 
 // TABLE OF CONTENT
 // 1. General defines
@@ -229,7 +231,7 @@ private:
             Node->NextNodeInCurrentBundle = Head;
             Node->NextBundle = nullptr;
             Head = Node;
-            Count++;
+            ++Count;
         }
 
         /** Pops the head of the linked list */
@@ -726,7 +728,7 @@ protected:
 		template <class T>
 		FBundleNode* RecycleFullBundle(uint32_t InPoolIndex, T& InGlobalRecycler)
 		{
-			return FreeLists[InPoolIndex].RecyleFull(InPoolIndex, InGlobalRecycler);
+			return FreeLists[InPoolIndex].RecycleFull(InPoolIndex, InGlobalRecycler);
 		}
 
 		// returns true if we have anything to pop
@@ -880,6 +882,7 @@ protected:
 	{
 		static_assert(DEFAULT_ALIGNMENT <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT, "DEFAULT_ALIGNMENT is assumed to be zero"); // used below
 		assert(FMath::IsPowerOfTwo(Alignment));
+
 		size_t SizeOut;
 		if ((ByteCount <= MAX_SMALL_POOL_SIZE) & (Alignment <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT)) // one branch, not two
 		{
@@ -914,6 +917,41 @@ protected:
 		const uint32_t PoolIndex = uint32_t(MemSizeToPoolIndex[Index]);
 		assert(PoolIndex < NUM_SMALL_POOLS);
 		return PoolIndex;
+	}
+
+	[[nodiscard]] bool GetAllocationSizeExternal(void* Ptr, SIZE_T& SizeOut)
+	{
+		// Call the GetSmallAllocationSize from the child class
+		if (reinterpret_cast<AllocType*>(this)->GetSmallAllocationSize(Ptr, SizeOut))
+		{
+			return true;
+		}
+
+		if (!Ptr)
+		{
+			return false;
+		}
+
+		typename AllocType::FPoolInfo* Pool;
+		{
+			// Protext against writes while reading
+			std::scoped_lock Lock(ExternalAllocMutex);
+			Pool = Internal::FindPoolInfo(*this, Ptr);
+		}
+
+		if (!Pool)
+		{
+			TINY_LOG(
+				LogMemory,
+				ELogVerbosity::Fatal,
+				"FMallocBinned Attempt to GetAllocationSizeExternal an unrecognized pointer %p",
+				Ptr);
+			return false; // Should not be called, added to avoid intelli-dumby-sess warnings
+		}
+
+		SizeOut = Pool->GetOsAllocatedBytes();
+		assert(Pool->GetOSRequestedBytes() <= SizeOut);
+		return true;
 	}
 
 private:

@@ -188,13 +188,13 @@ private:
 	/**
 	 * Information about a piece of free memory. i.e. memory that is available to fulfill a Malloc request
 	 * it encodes a linear array of bins of the same size (for small allocations) or a single bin that was
-	 * returned back by the thread caches
+	 * returned back from the thread caches
 	 *
 	 * The first 16 bytes (sizeof(FFreeBlock)) of the block (of 64KB) is the header of the block (or the pool) and
 	 * will be preserved (never returned to client code), an allocation from this block will return the successive bins
 	 * that are located after the header.
 	 *
-	 * When this object represents a single bin (that was returned back from the thread caches), the FFreeBlock
+	 * When this object represents a single bin (that was returned back into the pool from the thread caches), the FFreeBlock
 	 * itself can be returned to fulfill future allocations, which forces by design this object
 	 * to not be bigger than 16 bytes (the min bin size for small allocations).
 	 */
@@ -372,7 +372,7 @@ public:
 
 	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
 
-	[[nodiscard]] virtual bool GetAllocationSize(void* Original, size_t& SizeOut) override;
+	[[nodiscard]] virtual bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
 
 	virtual void Trim(bool bTrimThreadCaches) override;
 
@@ -402,14 +402,13 @@ public:
 	static void* AllocateMetaDataMemory(size_t Size);
 	static void FreeMetaDataMemory(void* Ptr, size_t Size);
 	void FlushCurrentThreadCacheInternal(bool bNewEpochOnly = false);
+	void FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex);
+	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const; // Public for usage in TMallocBinnedCommon
+	[[nodiscard]] bool GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const; // Public for usage in TMallocBinnedCommon
 
 private:
 	void CanaryFail(const FFreeBlock* Block) const;
 	void CanaryTest(const FFreeBlock* Block) const;
-
-	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const;
-
-	void FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex);
 
 	// void DumpAllocatorStats(class FOutputDevice& Ar) override;
 

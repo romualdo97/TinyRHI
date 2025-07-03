@@ -139,7 +139,93 @@ struct FMallocBinned2::Private
 	 */
 	static void FreeBundles(FMallocBinned2& Allocator, FBundleNode* BundlesToRecycle, uint32_t InBinSize, uint32_t InPoolIndex)
 	{
-		// TODO
+		FPoolTable& PoolTable = Allocator.SmallPoolTables[InPoolIndex];
+		std::scoped_lock Lock{ PoolTable.Mutex };
+
+		// Iterates a chain of:
+		// - `AllNodesIn(PartialBundle) -> AllNodesIn(FullBundle)` (when trimming)
+		// - `AllNodesIn(FullBundle)` (when FMallocBinned2::FreeExternal)
+		// - A single node if the thread local caches are disabled (see GMallocBinnedPerThreadCaches).
+		FBundleNode* Bundle = BundlesToRecycle;
+		while (Bundle)
+		{
+			// Iterate all nodes inside the bundle
+			FBundleNode* Node = Bundle;
+			do
+			{
+				// Check the pool tracking availability of this address to a bin (a.k.a a node)
+				FPoolInfo* NodePool = Internal::FindPoolInfo(Allocator, Node);
+				if (!NodePool)
+				{
+					TINY_LOG(
+						LogMemory,
+						ELogVerbosity::Fatal,
+						"FMallocBinned2 Attempt to free an unrecognized small block %p",
+						Node);
+					return; // Added for the static analyzer
+				}
+				NodePool->CheckCanary(FPoolInfo::ECanary::FirstFreeBlockIsPtr);
+
+				// If previously this pool was exhausted, move to available list.
+				if (!NodePool->FirstFreeBlock)
+				{
+					PoolTable.ActivePools.LinkToFront(NodePool);
+				}
+				else
+				{
+					// If we are freeing memory in this pool it must have the current canary and not the pre-fork one. All caches should have been cleared when forking.
+					assert(
+						// NodePool->FirstFreeBlock->CanaryAndForkState == EBlockCanary::Zero || TODO not sure about this zero, possibly can be removed, maybe for big allocations?
+						NodePool->FirstFreeBlock->CanaryAndForkState == Allocator.CurrentCanary);
+				}
+
+				// Free a pooled allocation, note how this is a block containing only a single bin,
+				// so spatial locality is not guaranteed for the allocation succeeding a request that was
+				// fulfilled using this free block, e.g.:
+				// AllocationA (Fulfilled using a lone free block) -> AllocationB (Fulfilled using the original FirstFreeBlock
+				// of the pool, which is a sequence of multiple bins)
+				FFreeBlock* Free = reinterpret_cast<FFreeBlock*>(Node);
+				Free->NumFreeBins = 1;
+				Free->NextFreeBlock = NodePool->FirstFreeBlock;
+				Free->BinSize = InBinSize;
+				Free->CanaryAndForkState = Allocator.CurrentCanary; // NOLINT(*-static-accessed-through-instance)
+				Free->PoolIndex = InPoolIndex;
+				NodePool->FirstFreeBlock = Free; // Update the head to be this lone bin
+
+				// UE_MBC_UPDATE_STATS(--Table.TotalUsedBins);
+
+				// Free this pool, return memory to the paged allocator or to the OS if paged allocator is already full
+				assert(NodePool->Taken >= 1);
+				if (--NodePool->Taken == 0)
+				{
+					NodePool->SetCanary(FPoolInfo::ECanary::Unassigned, true, false);
+					FFreeBlock* BasePtrOfNode = GetPoolHeaderFromPointer(Node);
+
+					// Free the OS memory.
+					NodePool->Unlink();
+					{
+						std::scoped_lock InnerLock(Allocator.ExternalAllocMutex);
+						Allocator.CachedOSPageAllocator.Free(BasePtrOfNode, GMB2PageSize);
+					}
+
+// #if UE_MB2_ALLOCATOR_STATS
+// 					int NumBinsInBlock = GMB2PageSize / InBinSize;
+// 					if (NumBinsInBlock * InBinSize + sizeof(FFreeBlock) > GMB2PageSize)
+// 					{
+// 						NumBinsInBlock--;
+// 					}
+//
+// 					Table.TotalAllocatedBins -= NumBinsInBlock;
+// 					Table.TotalAllocatedMem -= GMB2PageSize;
+// 					AllocatedOSSmallPoolMemory.fetch_sub((int64)GMB2PageSize, std::memory_order_relaxed);
+// #endif
+				}
+
+				Node = Node->NextNodeInCurrentBundle;
+			} while (Node);
+
+			Bundle = BundlesToRecycle->NextBundle;
+		}
 	}
 };
 
@@ -424,7 +510,8 @@ void FMallocBinned2::FPoolList::ValidateExhaustedPools() const
 
 FMallocBinned2::FFreeBlock* FMallocBinned2::GetPoolHeaderFromPointer(void* Ptr)
 {
-	return nullptr;
+	// A page is 64kb, the header is always located at the start of the page, which is convenient here
+	return reinterpret_cast<FFreeBlock*>(AlignDown(Ptr, UE_MB2_LARGE_ALLOC));
 }
 
 FMallocBinned2::FMallocBinned2()
@@ -501,21 +588,42 @@ void* FMallocBinned2::Realloc(void* Ptr, size_t NewSize, uint32_t Alignment)
 
 void FMallocBinned2::Free(void* Ptr)
 {
+	FreeInternal(Ptr);
 }
 
 size_t FMallocBinned2::QuantizeSize(size_t Count, uint32_t Alignment)
 {
-	return 0; // TODO TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::QuantizeSize(Count, Alignment);
+	return QuantizeSizeCommon(Count, Alignment, *this);
 }
 
-bool FMallocBinned2::GetAllocationSize(void* Original, size_t& SizeOut)
+bool FMallocBinned2::GetAllocationSize(void* Ptr, size_t& SizeOut)
 {
-	return 0; // TODO TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::GetAllocationSize(Original, SizeOut);
+	if (GetSmallAllocationSize(Ptr, SizeOut))
+	{
+		return true;
+	}
+
+	// TODO: Implement large allocations
+	return false;
+}
+
+bool FMallocBinned2::GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const
+{
+	if (!IsOSAllocation(Ptr))
+	{
+		FFreeBlock* Header = GetPoolHeaderFromPointer(Ptr);
+		assert(Header);
+		CanaryTest(Header);
+		SizeOut = Header->BinSize;
+		return true;
+	}
+
+	return false;
 }
 
 void FMallocBinned2::Trim(bool bTrimThreadCaches)
 {
-	// TODO TMallocBinnedCommon<FMallocBinned2, UE_MB2_MAX_SMALL_POOL_SIZE, UE_MB2_SMALL_POOL_COUNT>::Trim(bTrimThreadCaches);
+	// TODO
 }
 
 bool FMallocBinned2::IsInternallyThreadSafe() const
@@ -543,6 +651,7 @@ void* FMallocBinned2::MallocInternal(size_t Size, uint32_t Alignment)
 		FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
 		if (Lists)
 		{
+			// Gets from the partial bundle or from the full bundle if this exists (in that case full will be the new partial)
 			const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
 			if (void* Result = Lists->Malloc(PoolIndex))
 			{
@@ -587,6 +696,7 @@ void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
 	FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
 	if (Lists)
 	{
+		// Try to Get a new partial bundle from the thread shared cache
 		if (Lists->ObtainRecycledPartial(PoolIndex, Private::GGlobalRecycler))
 		{
 			if (void* Result = Lists->Malloc(PoolIndex))
@@ -672,18 +782,92 @@ void* FMallocBinned2::ReallocExternal(void* Ptr, size_t NewSize, uint32_t Alignm
 
 void FMallocBinned2::FreeInternal(void* Ptr)
 {
+	// Try to put the returned bin into a thread local cache
+	if (FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get())
+	{
+		// Get the header to check the bin size associated to the returning ptr
+		FFreeBlock* BasePtr = GetPoolHeaderFromPointer(Ptr);
+		assert(BasePtr); // Null pool header
+
+		if (BasePtr->CanaryAndForkState == CurrentCanary && // CurrentCanary is EBlockCanary::Value for clients
+			Lists->Free(Ptr, BasePtr->PoolIndex, BasePtr->BinSize)) // Won't return if the thread local cache is full
+		{
+			// UE_MBC_UPDATE_STATS(Lists->AllocatedMemory -= BinSize);
+			return;
+		}
+	}
+
+	FreeExternal(Ptr);
 }
 
 void FMallocBinned2::FreeExternal(void* Ptr)
 {
+	// Is this aligned to 2**16 == ~64kb (first 16 bits 0), smalls allocation never return the
+	// byte 0 from a free block as that's reserved for a block header, large allocations on the other hand
+	// return the ptr to the start of the block, large block can be viewed as pointers to memory directly requested from
+	// the operating system without much extra overhead
+	if (!IsOSAllocation(Ptr))
+	{
+		assert(Ptr); // null is 64k aligned so we should not be here
+		FFreeBlock* BasePtr = GetPoolHeaderFromPointer(Ptr);
+		CanaryTest(BasePtr);
+
+		uint16_t BinSize = BasePtr->BinSize;
+		uint8_t PoolIndex = BasePtr->PoolIndex;
+
+		// Get bundle that will be recycled into the thread shared cache
+		FBundleNode* BundlesToRecycle = nullptr;
+		if (FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get())
+		{
+			// At this point we know that the thread local cache is full otherwise FMallocBinned2::FreeInternal (FreeInline in unreal)
+			// would have early returned.
+			// Flush the FullBundle from the thread local cache into the thread shared cache
+			// so we make space in the thread local cache for the passed Ptr (which points to a bin), if the FullBundle cannot be recycled by
+			// the thread shared cache it gets returned by `Lists->RecycleFullBundle`
+			BundlesToRecycle = Lists->RecycleFullBundle(PoolIndex, Private::GGlobalRecycler);
+			const bool bPushed = Lists->Free(Ptr, PoolIndex, BinSize); // Push the ptr into the thread local cache
+			assert(bPushed); // As we just freed the full bundle this cache is expected to have room to push
+			// UE_MBC_UPDATE_STATS(Lists->AllocatedMemory -= BinSize);
+		}
+		else
+		{
+			BundlesToRecycle = reinterpret_cast<FBundleNode*>(Ptr);
+			BundlesToRecycle->NextNodeInCurrentBundle = nullptr;
+		}
+
+		// Return the bins in bundle to the respective PoolInfo tracking availability of the bins (By chaining to the PoolInfo::FirstFreeBlock linked list)
+		// Afterward, if none of the bins in the PoolInfo are taken by client code, nor a cache, we return the entire FreeBlock memory to the paged allocator
+		// which could subsequently try to return the memory to the operating system
+		if (BundlesToRecycle)
+		{
+			BundlesToRecycle->NextBundle = nullptr;
+			Private::FreeBundles(*this, BundlesToRecycle, BinSize, PoolIndex);
+// #if UE_MB2_ALLOCATOR_STATSs
+		}
+	}
+
+	// TODO Handle large allocations
 }
 
 void FMallocBinned2::CanaryFail(const FFreeBlock* Block) const
 {
+	// Unreal here also conditionally compiles checks for
+	// pre fork pr post fork checks
+	TINY_LOG(
+		LogMemory,
+		ELogVerbosity::Fatal,
+		"FMallocBinned2 Attempt to realloc an unrecognized block %p canary == 0x%x != 0x%x",
+		reinterpret_cast<const void*>(Block),
+		uint32_t(Block->CanaryAndForkState),
+		uint32_t(CurrentCanary));
 }
 
 void FMallocBinned2::CanaryTest(const FFreeBlock* Block) const
 {
+	if (Block->CanaryAndForkState != CurrentCanary)
+	{
+		CanaryFail(Block);
+	}
 }
 
 void* FMallocBinned2::AllocateMetaDataMemory(size_t Size)
