@@ -137,4 +137,12 @@ public:
     {
     	return false;
     }
+
+	/**
+	 * Gets descriptive name for logging purposes.
+	 */
+	virtual const char* GetDescriptiveName()
+    {
+    	return "Unspecified allocator";
+    }
 };

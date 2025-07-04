@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 #include "Windows/WindowsPlatformApplicationMisc.h"
 typedef FWindowsPlatformApplicationMisc FPlatformApplicationMisc;
-#endif // BUILD_WINDOWS
+#endif // PLATFORM_WINDOWS

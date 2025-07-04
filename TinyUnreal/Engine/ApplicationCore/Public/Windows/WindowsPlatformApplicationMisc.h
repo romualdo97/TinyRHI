@@ -1,5 +1,5 @@
 ﻿#pragma once
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 
 #include "GenericPlatform/GenericPlatformApplicationMisc.h"
 
@@ -15,4 +15,4 @@ public:
 };
 
 // typedef FWindowsPlatformApplicationMisc FPlatformApplicationMisc; Moved to HAL for better autocomplete
-#endif // BUILD_WINDOWS
+#endif // PLATFORM_WINDOWS

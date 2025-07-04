@@ -1,5 +1,5 @@
 ﻿#pragma once
-#ifdef BUILD_WINDOWS
+#ifdef PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformMemory.h"
 
 // Prefetch
@@ -42,4 +42,4 @@ private:
 };
 
 // typedef FWindowsPlatformMemory FPlatformMemory; // Moved to HAL for better auto completion when auto including
-#endif // BUILD_WINDOWS
+#endif // PLATFORM_WINDOWS

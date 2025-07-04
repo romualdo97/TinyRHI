@@ -1,5 +1,5 @@
 ﻿#pragma once
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformTLS.h"
 
 struct FWindowsPlatformTLS : public FGenericPlatformTLS

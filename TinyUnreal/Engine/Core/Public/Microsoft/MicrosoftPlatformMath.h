@@ -1,5 +1,5 @@
 ﻿#pragma once
-#ifdef BUILD_WINDOWS
+#ifdef PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformMath.h"
 #include <cstdint>
 #include <windows.h>

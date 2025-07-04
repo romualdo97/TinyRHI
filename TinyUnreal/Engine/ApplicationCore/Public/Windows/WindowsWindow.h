@@ -1,5 +1,5 @@
 ﻿#pragma once
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 #include <memory>
 #include <windows.h>
 #include "GenericPlatform/GenericWindow.h"
@@ -58,4 +58,4 @@ private:
     int32_t RegionWidth;
     int32_t RegionHeight;
 };
-#endif // BUILD_WINDOWS
+#endif // PLATFORM_WINDOWS

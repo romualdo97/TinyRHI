@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 #include "Windows/WindowsPlatformMemory.h"
 typedef FWindowsPlatformMemory FPlatformMemory;
 #endif

@@ -1,4 +1,4 @@
-﻿#if BUILD_WINDOWS
+﻿#if PLATFORM_WINDOWS
 #include "Windows/WindowsApplication.h"
 #include "Windows/WindowsPlatformApplicationMisc.h"
 #include "Windows/Resource.h"
@@ -32,4 +32,4 @@ void FWindowsPlatformApplicationMisc::PumpMessages(bool bFromMainLoop)
     }
 }
 
-#endif // BUILD_WINDOWS
+#endif // PLATFORM_WINDOWS

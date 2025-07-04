@@ -14,6 +14,7 @@ enum class ELogVerbosity : uint8_t
     NoLogging = 0,
 	Fatal,
     Error,
+	Warning,
     Log,
     Verbose,
     Num

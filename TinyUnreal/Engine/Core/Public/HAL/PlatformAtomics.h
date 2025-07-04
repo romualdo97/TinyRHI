@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#ifdef BUILD_WINDOWS
+#ifdef PLATFORM_WINDOWS
 #include "Windows/WindowsPlatformAtomics.h"
 typedef FWindowsPlatformAtomics FPlatformAtomics;
 #endif

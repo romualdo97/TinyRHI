@@ -92,14 +92,19 @@ target_sources(
         Public/Math/UnrealMathUtility.h
 )
 
-# Make Win32 to use unicode APIs
-# https://www.codeproject.com/Articles/2995/The-Complete-Guide-to-Cplusplus-Strings-Part-I-Win
 if(BUILD_WINDOWS)
-    # Enable windows unicode types
     target_compile_definitions(Core
-        PRIVATE     BUILD_WINDOWS UNICODE _UNICODE
-        INTERFACE   BUILD_WINDOWS UNICODE _UNICODE
+        PRIVATE     PLATFORM_WINDOWS PLATFORM_DESKTOP
+        INTERFACE   PLATFORM_WINDOWS PLATFORM_DESKTOP
     )
+
+    # Make Win32 to use unicode APIs
+    # https://www.codeproject.com/Articles/2995/The-Complete-Guide-to-Cplusplus-Strings-Part-I-Win
+    target_compile_definitions(Core
+        PRIVATE     UNICODE _UNICODE
+        INTERFACE   UNICODE _UNICODE
+    )
+
     target_sources(
         Core
         PRIVATE

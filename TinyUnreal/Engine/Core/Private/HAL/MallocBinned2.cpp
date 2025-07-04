@@ -151,7 +151,7 @@ struct FMallocBinned2::Private
 		{
 			// Get next bundle now as Node will be reinterpreted as a FreeBlock which could cause
 			// FBundleNode::NextBundle to be lost when reinterpreted Ptr has a FreeBlock::NextFreeBlock
-			FBundleNode* NextBundle = BundlesToRecycle->NextBundle;
+			FBundleNode* NextBundle = Bundle->NextBundle;
 
 			// Iterate all nodes inside the bundle
 			FBundleNode* Node = Bundle;
@@ -630,12 +630,34 @@ bool FMallocBinned2::GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const
 
 void FMallocBinned2::Trim(bool bTrimThreadCaches)
 {
-	// TODO
+	if (GMallocBinnedPerThreadCaches && bTrimThreadCaches)
+	{
+		FMallocBinnedCommonUtils::Trim(*this);
+
+#if !UE_USE_VERYLARGEPAGEALLOCATOR
+		std::scoped_lock Lock(ExternalAllocMutex);
+
+		// UE: This cache is recycled anyway, if you need to trim it based on being OOM, it's already too late.
+		CachedOSPageAllocator.FreeAll(&ExternalAllocMutex);
+#endif
+	}
+}
+
+void FMallocBinned2::FlushCurrentThreadCacheInternal(bool bNewEpochOnly)
+{
+	// In unreal this gets called by MarkTLSCachesAsUnusedOnCurrentThread which is called when the thread
+	// is about to start sleeping at LowLevelTasks::Private::EnterWait
+	FMallocBinnedCommonUtils::FlushCurrentThreadCache(*this, bNewEpochOnly);
 }
 
 bool FMallocBinned2::IsInternallyThreadSafe() const
 {
 	return true;
+}
+
+const char* FMallocBinned2::GetDescriptiveName()
+{
+	return "Binned2";
 }
 
 bool FMallocBinned2::UseSmallAlloc(size_t Size, uint32_t Alignment)
@@ -902,9 +924,4 @@ void FMallocBinned2::FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex)
 {
 	uint16_t BinSize = PoolIndexToBinSize(PoolIndex);
 	Private::FreeBundles(*this, Bundles, BinSize, PoolIndex);
-}
-
-void FMallocBinned2::FlushCurrentThreadCacheInternal(bool bNewEpochOnly)
-{
-	// TODO
 }

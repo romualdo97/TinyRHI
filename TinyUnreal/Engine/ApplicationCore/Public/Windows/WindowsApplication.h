@@ -1,5 +1,5 @@
 ﻿#pragma once
-#if BUILD_WINDOWS
+#if PLATFORM_WINDOWS
 #include <windows.h>
 #include "GenericPlatform/GenericApplication.h"
 #include "Platform.h"
@@ -59,4 +59,4 @@ private:
     HINSTANCE InstanceHandle;
 };
 
-#endif // !BUILD_WINDOWS
+#endif // !PLATFORM_WINDOWS

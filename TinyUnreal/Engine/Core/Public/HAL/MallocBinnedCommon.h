@@ -364,9 +364,9 @@ protected:
 		}
 
         /**
-         * Pops all the bundles from this cache and linkes them together
+         * Pops all the bundles from this cache and links them together
          * @param InPoolIndex The pool index (in a pool page) that tracks the availability of this range of memory
-         * @return A linked list of bundles PartialBundle -> FullBundle or FullBundle
+         * @return A linked list of bundles `PartialBundle -> FullBundle` or `FullBundle`
          */
         FBundleNode* PopBundles(uint32_t InPoolIndex)
 		{
@@ -412,6 +412,8 @@ protected:
     FPtrToPoolMapping PtrToPoolMapping; // Used to map a bin ptr to their respective pool info
 	uint64_t NumPoolsPerPage = 0; // Number of AllocType::FPoolInfo per allocator page (64kg)
 	std::recursive_mutex ExternalAllocMutex; // Recursive mutex to protect bins represented as FFreeBlock objects (which are available for any thread to use)
+
+	std::atomic<uint64_t> MemoryTrimEpoch{ 0 }; // Last time that we tried to flush as mush memory as possible from all local thread caches (and return it to OS)
 
 	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows)
     static uint32_t BinnedTlsSlot; // The ThreadLocalStorage slot index used by this allocator
@@ -758,7 +760,14 @@ protected:
 			Mutex.unlock();
 		}
 
-		// should only be called from inside the Lock.
+		//
+		/**
+		 * Update epoch representing last time that local thread memory got flushed
+		 * UE says: should only be called from inside the Lock.
+		 * @param NewEpoch The FMallocBinnedCommonBase::MemoryTrimEpoch
+		 * @return True if the thread local cache can be flushed, this is only possible if the NewEpoch is bigger then
+		 * the last trim epoch of the tread local cache
+		 */
 		bool UpdateEpoch(uint64_t NewEpoch)
 		{
 			if (MemoryTrimEpoch >= NewEpoch)
@@ -777,7 +786,7 @@ protected:
 
 	private:
 		std::mutex Mutex;
-		uint64_t MemoryTrimEpoch = 0;
+		uint64_t MemoryTrimEpoch = 0; // Last epoch that thread local cache was flushed
 		FFreeBlockList FreeLists[NUM_SMALL_POOLS];
 		bool bLockedByOwnerThread = false;
 	};

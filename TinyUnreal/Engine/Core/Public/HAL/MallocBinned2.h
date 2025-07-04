@@ -41,7 +41,8 @@ class FMallocBinned2 : public TMallocBinnedCommon<FMallocBinned2, UE_MB2_SMALL_P
 	struct FPoolList;
 	struct FPoolTable;
 	struct Private;
-	friend TMallocBinnedCommon;
+	friend class FMallocBinnedCommonUtils;
+	friend class TMallocBinnedCommon;
 
 public:
 	/**
@@ -372,6 +373,8 @@ public:
 	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
 	[[nodiscard]] virtual bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
 	[[nodiscard]] virtual bool IsInternallyThreadSafe() const override;
+
+	[[nodiscard]] virtual const char* GetDescriptiveName() override;
 
 	// =========================================
 	// Internal implementation

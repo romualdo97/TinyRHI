@@ -119,6 +119,7 @@ TEST(MallocBinned2, MallocTiming)
 {
 	// Sore pointers in stack to avoid extra dynamic allocation for the test
 	uint16_t TotalBins = 0;
+
 	// Pointers to bins of 16 bytes
 	void* Pointers[4096 - /*Minus 1 bin for the block header*/ 1 + /** 1 extra allocation to force a new pool */ 1];
 
@@ -176,10 +177,4 @@ TEST(MallocBinned2, MallocTiming)
 	}
 
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
-}
-
-// Test the thread shared cache
-TEST(MallocBinned2, ThreadSharedCache)
-{
-	// TODO
 }
