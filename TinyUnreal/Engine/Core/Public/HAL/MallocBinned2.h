@@ -36,11 +36,14 @@ enum class EBlockCanary : uint8_t
  */
 class FMallocBinned2 : public TMallocBinnedCommon<FMallocBinned2, UE_MB2_SMALL_POOL_COUNT, UE_MB2_MAX_SMALL_POOL_SIZE>
 {
+	// struct FPoolInfo;
 	struct FFreeBlock;
+	struct FPoolList;
+	struct FPoolTable;
+	struct Private;
+	friend TMallocBinnedCommon;
 
 public:
-	struct FPoolTable;
-
 	/**
 	 * Book-keeps the "availability" status of a range of memory of 2**16 bytes,
 	 * "available" means memory that can be used by any thread to satisfy a Malloc request,
@@ -182,9 +185,6 @@ public:
 	};
 
 private:
-	// Forward declares.
-	struct Private;
-
 	/**
 	 * Information about a piece of free memory. i.e. memory that is available to fulfill a Malloc request
 	 * it encodes a linear array of bins of the same size (for small allocations) or a single bin that was
@@ -329,7 +329,6 @@ private:
 		FPoolInfo* Front = nullptr; // Head of the asymmetric linked list of pools
 	};
 
-public:
 	/** An entry for a table "Pool vs BinSize", it tracks the bin size partitioning
 	 * for the managed memory in a given pool. */
 	struct FPoolTable
@@ -350,6 +349,7 @@ public:
 		FPoolTable() = default;
 	};
 
+public:
 	static bool IsOSAllocation(const void* Ptr)
 	{
 		return IsAligned(Ptr, UE_MB2_LARGE_ALLOC);
@@ -365,17 +365,12 @@ public:
 	virtual ~FMallocBinned2() = default;
 
 	[[nodiscard]] virtual void* Malloc(size_t Size, uint32_t Alignment) override;
-
 	[[nodiscard]] virtual void* Realloc(void* Ptr, size_t NewSize, uint32_t Alignment) override;
-
 	virtual void Free(void* Ptr) override;
 
-	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
-
-	[[nodiscard]] virtual bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
-
 	virtual void Trim(bool bTrimThreadCaches) override;
-
+	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
+	[[nodiscard]] virtual bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
 	[[nodiscard]] virtual bool IsInternallyThreadSafe() const override;
 
 	// =========================================
@@ -396,24 +391,29 @@ protected:
 	void FreeExternal(void* Ptr);
 
 	// =========================================
-	// Utils
+	// Used by TMallocBinnedCommon
 	// =========================================
-public:
+private:
 	static void* AllocateMetaDataMemory(size_t Size);
 	static void FreeMetaDataMemory(void* Ptr, size_t Size);
 	void FlushCurrentThreadCacheInternal(bool bNewEpochOnly = false);
 	void FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex);
-	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const; // Public for usage in TMallocBinnedCommon
-	[[nodiscard]] bool GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const; // Public for usage in TMallocBinnedCommon
+	[[nodiscard]] uint32_t PoolIndexToBinSize(uint32_t PoolIndex) const;
+	[[nodiscard]] bool GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const;
 
+	// =========================================
+	// Canary
+	// =========================================
 private:
 	void CanaryFail(const FFreeBlock* Block) const;
 	void CanaryTest(const FFreeBlock* Block) const;
 
 	// void DumpAllocatorStats(class FOutputDevice& Ar) override;
 
-public:
-
+	// =========================================
+	// Data
+	// =========================================
+private:
 	/**
 	 * A paged allocator, requests and returns memory from/to OS in big chunks and caches chunks that were freed
 	 */

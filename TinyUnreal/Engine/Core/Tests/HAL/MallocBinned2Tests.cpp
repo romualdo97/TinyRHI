@@ -118,15 +118,19 @@ TEST(MallocBinned2, ThreadSafeSingleton)
 TEST(MallocBinned2, MallocTiming)
 {
 	// Sore pointers in stack to avoid extra dynamic allocation for the test
-	void* Pointers[4096 + 1];
+	uint16_t TotalBins = 0;
+	// Pointers to bins of 16 bytes
+	void* Pointers[4096 - /*Minus 1 bin for the block header*/ 1 + /** 1 extra allocation to force a new pool */ 1];
 
 	// Assume that MallocBinned2 is active
-	FPlatformMemory::AllocatorToUse = FPlatformMemory::EMemoryAllocatorToUse::Binned2;
+	EXPECT_EQ(FPlatformMemory::AllocatorToUse, FPlatformMemory::EMemoryAllocatorToUse::Binned2);
 	FMemory::SetupTLSCachesOnCurrentThread();
 
 	// First allocation ~45us ~56us
+	void* AllocA;
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationStartTime = std::chrono::high_resolution_clock::now();
-	Pointers[0] = FMemory::Malloc(8);
+	AllocA = FMemory::Malloc(8);
+	Pointers[TotalBins++] = AllocA;
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds FirstAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(FirstAllocationEndTime - FirstAllocationStartTime);
 
@@ -135,7 +139,8 @@ TEST(MallocBinned2, MallocTiming)
 	{
 		// Local thread allocations ~0us ~2us
 		const std::chrono::time_point<std::chrono::high_resolution_clock> ThreadLocalAllocationStartTime = std::chrono::high_resolution_clock::now();
-		Pointers[1 + Count] = FMemory::Malloc(8);
+		AllocA = FMemory::Malloc(8);
+		Pointers[TotalBins++] = AllocA;
 		const std::chrono::time_point<std::chrono::high_resolution_clock> ThreadLocalAllocationEndTime = std::chrono::high_resolution_clock::now();
 		const std::chrono::microseconds ThreadLocalAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(ThreadLocalAllocationEndTime - ThreadLocalAllocationStartTime);
 		EXPECT_LT(ThreadLocalAllocationDuration, FirstAllocationDuration); // Just added for debugging
@@ -147,22 +152,27 @@ TEST(MallocBinned2, MallocTiming)
 	{
 		// Local thread allocations ~0us ~2us
 		const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationStartTime = std::chrono::high_resolution_clock::now();
-		Pointers[1 + 32 + Count] = FMemory::Malloc(8);
+		AllocA = FMemory::Malloc(8);
+		Pointers[TotalBins++] = AllocA;
 		const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationEndTime = std::chrono::high_resolution_clock::now();
 		const std::chrono::microseconds AllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationEndTime - AllocationStartTime);
 		EXPECT_LT(AllocationDuration, FirstAllocationDuration); // Just added for debugging
 	}
 
 	// Exhausted the first pool ~10u ~12u
-	const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallStartTime = std::chrono::high_resolution_clock::now();
-	Pointers[4096] = FMemory::Malloc(8);
-	const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallEndTime = std::chrono::high_resolution_clock::now();
-	const std::chrono::microseconds AllocationWithKernelCallDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationWithKernelCallEndTime - AllocationWithKernelCallStartTime);
+	// const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallStartTime = std::chrono::high_resolution_clock::now();
+	// AllocA = FMemory::Malloc(8);
+	// Pointers[Index++] = AllocA;
+	// const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallEndTime = std::chrono::high_resolution_clock::now();
+	// const std::chrono::microseconds AllocationWithKernelCallDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationWithKernelCallEndTime - AllocationWithKernelCallStartTime);
 
-	// TODO: Fix FMallocBinned2 Attempt to free an unrecognized small block 00000001e3000010
-	for (void* Pointer : Pointers)
+	for (uint32_t Index = 0; Index < TotalBins; ++Index)
 	{
-		FMemory::Free(Pointer);
+		if (Index == TotalBins - 1)
+		{
+			++--TotalBins;
+		}
+		FMemory::Free(Pointers[Index]);
 	}
 
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();

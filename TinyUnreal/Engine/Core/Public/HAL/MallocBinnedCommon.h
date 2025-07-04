@@ -584,7 +584,7 @@ protected:
 		{
 			uint32_t BucketIndex; // Index of the bucket in the buckets array
 			UPTRINT  BucketIndexCollision; // Identifies different hash nodes that collide in the same bucket
-			uint32_t PoolIndex; // The infex of the pool info in the pool page array
+			uint32_t PoolIndex; // The index of the pool info in the pool page array
 			Allocator.PtrToPoolMapping.GetHashBucketAndPoolIndices(InPtr, BucketIndex, BucketIndexCollision, PoolIndex);
 
 			// The first hash node in the bucket that owns the memory pointed by InPtr
@@ -701,7 +701,7 @@ protected:
 				UnregisterThreadFreeBlockLists(ThreadSingleton);
 				ThreadSingleton->bLockedByOwnerThread = false;
 				ThreadSingleton->Unlock();
-				ThreadSingleton->~FPerThreadFreeBlockLists(); // romu: Destructor after unlock?
+				ThreadSingleton->~FPerThreadFreeBlockLists(); // romu: Destructor after unlock, otherwise the mutex would be nullified before unlocking?
 
 				AllocType::FreeMetaDataMemory(ThreadSingleton, TLSSize);
 			}

@@ -149,10 +149,17 @@ struct FMallocBinned2::Private
 		FBundleNode* Bundle = BundlesToRecycle;
 		while (Bundle)
 		{
+			// Get next bundle now as Node will be reinterpreted as a FreeBlock which could cause
+			// FBundleNode::NextBundle to be lost when reinterpreted Ptr has a FreeBlock::NextFreeBlock
+			FBundleNode* NextBundle = BundlesToRecycle->NextBundle;
+
 			// Iterate all nodes inside the bundle
 			FBundleNode* Node = Bundle;
 			do
 			{
+				// Get the next node in the current bundle now as Node will be re-interpreted as a FreeBlock and modified
+				FBundleNode* NextNode = Node->NextNodeInCurrentBundle;
+
 				// Check the pool tracking availability of this address to a bin (a.k.a a node)
 				FPoolInfo* NodePool = Internal::FindPoolInfo(Allocator, Node);
 				if (!NodePool)
@@ -221,10 +228,10 @@ struct FMallocBinned2::Private
 // #endif
 				}
 
-				Node = Node->NextNodeInCurrentBundle;
+				Node = NextNode;
 			} while (Node);
 
-			Bundle = BundlesToRecycle->NextBundle;
+			Bundle = NextBundle;
 		}
 	}
 };
@@ -893,8 +900,11 @@ uint32_t FMallocBinned2::PoolIndexToBinSize(uint32_t PoolIndex) const
 
 void FMallocBinned2::FreeBundles(FBundleNode* Bundles, uint32_t PoolIndex)
 {
+	uint16_t BinSize = PoolIndexToBinSize(PoolIndex);
+	Private::FreeBundles(*this, Bundles, BinSize, PoolIndex);
 }
 
 void FMallocBinned2::FlushCurrentThreadCacheInternal(bool bNewEpochOnly)
 {
+	// TODO
 }

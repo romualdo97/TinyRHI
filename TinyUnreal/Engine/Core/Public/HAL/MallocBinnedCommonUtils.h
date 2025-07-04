@@ -66,6 +66,12 @@ namespace MallocBinnedPrivate
 		struct FBundlePointer
 		{
 			alignas(PLATFORM_CACHE_LINE_SIZE) FMallocBinnedCommonBase::FBundleNode* FreeBundles[UE_DEFAULT_GMallocBinnedMaxBundlesBeforeRecycle];
+
+			FBundlePointer()
+			{
+				// Initialize null
+				DefaultConstructItems<FMallocBinnedCommonBase::FBundleNode*>(FreeBundles, UE_DEFAULT_GMallocBinnedMaxBundlesBeforeRecycle);
+			}
 		};
 
 		/**
