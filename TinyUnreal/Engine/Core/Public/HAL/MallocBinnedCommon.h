@@ -1,8 +1,9 @@
 ﻿#pragma once
 
+#include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstdint>
-#include <atomic>
 #include <mutex>
 #include <vector>
 
@@ -814,7 +815,10 @@ protected:
 	{
 		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_UnregisterThreadFreeBlockLists);
 		std::scoped_lock Lock(GetFreeBlockListsRegistrationMutex());
-		GetRegisteredFreeBlockLists().push_back(FreeBlockLists);
+
+		std::vector<FPerThreadFreeBlockLists*>& FreeBlocks = GetRegisteredFreeBlockLists();
+		auto BlockPosition = std::find(FreeBlocks.begin(), FreeBlocks.end(), FreeBlockLists);
+		FreeBlocks.erase(BlockPosition);
 		// UE_MBC_UPDATE_STATS(ConsolidatedMemory.fetch_add(FreeBlockLists->AllocatedMemory, std::memory_order_relaxed)); // TODO
 	}
 

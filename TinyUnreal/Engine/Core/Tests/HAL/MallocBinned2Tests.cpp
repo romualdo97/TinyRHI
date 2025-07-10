@@ -169,12 +169,9 @@ TEST(MallocBinned2, MallocTiming)
 
 	for (uint32_t Index = 0; Index < TotalBins; ++Index)
 	{
-		if (Index == TotalBins - 1)
-		{
-			++--TotalBins;
-		}
 		FMemory::Free(Pointers[Index]);
 	}
 
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
+	FMemory::Trim();
 }

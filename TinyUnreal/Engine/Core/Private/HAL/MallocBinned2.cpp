@@ -151,7 +151,7 @@ struct FMallocBinned2::Private
 		{
 			// Get next bundle now as Node will be reinterpreted as a FreeBlock which could cause
 			// FBundleNode::NextBundle to be lost when reinterpreted Ptr has a FreeBlock::NextFreeBlock
-			FBundleNode* NextBundle = Bundle->NextBundle;
+			FBundleNode* NextBundle = Bundle->NextBundle; // This is not null when trimming a full local thread cache
 
 			// Iterate all nodes inside the bundle
 			FBundleNode* Node = Bundle;
@@ -630,9 +630,19 @@ bool FMallocBinned2::GetSmallAllocationSize(void* Ptr, size_t& SizeOut) const
 
 void FMallocBinned2::Trim(bool bTrimThreadCaches)
 {
-	if (GMallocBinnedPerThreadCaches && bTrimThreadCaches)
+if (GMallocBinnedPerThreadCaches && bTrimThreadCaches)
+{
+	FMallocBinnedCommonUtils::Trim(*this);
+
+	// Unreal doesn't does this, adding here to allow tiny unreal to fully evict all caches
+	for (uint8_t PoolIndex = 0; PoolIndex != UE_MB2_SMALL_POOL_COUNT; ++PoolIndex)
 	{
-		FMallocBinnedCommonUtils::Trim(*this);
+		while (FBundleNode* BundleToRecycle = Private::GGlobalRecycler.PopBundle(PoolIndex))
+		{
+			BundleToRecycle->NextBundle = nullptr; // Clear union
+			Private::FreeBundles(*this, BundleToRecycle, PoolIndexToBinSize(PoolIndex), PoolIndex);
+		}
+	}
 
 #if !UE_USE_VERYLARGEPAGEALLOCATOR
 		std::scoped_lock Lock(ExternalAllocMutex);

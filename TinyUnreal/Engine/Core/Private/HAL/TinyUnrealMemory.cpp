@@ -41,7 +41,7 @@ size_t FMemory::QuantizeSize(size_t ByteCount, uint32_t AddressAlignment)
 
 void FMemory::Trim(bool bTrimThreadCaches)
 {
-	// TODO
+	GetMalloc()->Trim(bTrimThreadCaches);
 }
 
 FMalloc* FMemory::GetMalloc()
