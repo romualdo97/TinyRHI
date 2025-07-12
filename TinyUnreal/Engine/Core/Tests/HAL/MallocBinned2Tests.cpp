@@ -172,6 +172,6 @@ TEST(MallocBinned2, MallocTiming)
 		FMemory::Free(Pointers[Index]);
 	}
 
-	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
 	FMemory::Trim();
+	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
 }

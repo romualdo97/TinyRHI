@@ -62,7 +62,7 @@ extern CORE_API int32 GMallocBinnedMaxBundlesBeforeRecycle;
 
 #define UE_MBC_MIN_SMALL_POOL_ALIGNMENT					16	// Minimum alignment of bins
 #define UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT			4	// Alignment of bins, expressed as a shift
-#define UE_MBC_MAX_SMALL_POOL_ALIGNMENT					256
+#define UE_MBC_MAX_SMALL_POOL_ALIGNMENT					256 // Maximum alignment of bins
 
 typedef size_t UPTRINT;
 
@@ -416,7 +416,7 @@ protected:
 
 	std::atomic<uint64_t> MemoryTrimEpoch{ 0 }; // Last time that we tried to flush as mush memory as possible from all local thread caches (and return it to OS)
 
-	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows)
+	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows), used mostly for large allocations (which are not binned)
     static uint32_t BinnedTlsSlot; // The ThreadLocalStorage slot index used by this allocator
 };
 
@@ -908,7 +908,7 @@ protected:
 		return 0;
 	}
 
-	uint32_t BoundSizeToPoolIndex(size_t Size, const uint8_t(&MemSizeToPoolIndex)[1 + (MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)]) const
+	[[nodiscard]] uint32_t BoundSizeToPoolIndex(size_t Size, const uint8_t(&MemSizeToPoolIndex)[1 + (MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT)]) const
 	{
 		// MAX_SMALL_POOL_SIZE >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT
 		// How many times is 2 ^ UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT == 16 is contained
@@ -930,6 +930,36 @@ protected:
 		const uint32_t PoolIndex = uint32_t(MemSizeToPoolIndex[Index]);
 		assert(PoolIndex < NUM_SMALL_POOLS);
 		return PoolIndex;
+	}
+
+	[[nodiscard]] bool PromoteToLargerBin(size_t& Size, uint32_t& Alignment, const AllocType& Alloc) const
+	{
+		// Try to promote our allocation request to a larger bin with a matching natural alignment
+		// if requested alignment is larger than UE_MBC_MIN_SMALL_POOL_ALIGNMENT but smaller than UE_MBC_MAX_SMALL_POOL_ALIGNMENT
+		// so we don't do a page allocation with a lot of memory waste
+		Alignment = FMath::Max<uint32_t>(Alignment, UE_MBC_MIN_SMALL_POOL_ALIGNMENT); // Cannot be smaller than min alignment
+		const size_t AlignedSize = Align(Size, Alignment); // Alignment is expected to be a power of two, otherwise math will fail
+		if ((AlignedSize <= MAX_SMALL_POOL_SIZE) && // Size cannot be bigger than max supported size
+			(Alignment <= UE_MBC_MAX_SMALL_POOL_ALIGNMENT)) // Cannot be bigger than max alignment
+		{
+			uint32_t PoolIndex = BoundSizeToPoolIndex(AlignedSize, Alloc.MemSizeToPoolIndex); // From what pool index start looking
+			do
+			{
+				// If the block size is aligned to the power of two alignment, finish the search
+				const uint32_t BlockSize = Alloc.PoolIndexToBinSize(PoolIndex);
+				if (IsAligned(BlockSize, Alignment))
+				{
+					// We found a matching pool for our alignment and size requirements, so modify the size request to match
+					Size = size_t(BlockSize); // Update size to be block size (which is a power of two)
+					Alignment = UE_MBC_MIN_SMALL_POOL_ALIGNMENT; // Update alignment to be 16
+					return true;
+				}
+
+				PoolIndex++;
+			} while (PoolIndex < NUM_SMALL_POOLS);
+		}
+
+		return false;
 	}
 
 	[[nodiscard]] bool GetAllocationSizeExternal(void* Ptr, SIZE_T& SizeOut)

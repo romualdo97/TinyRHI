@@ -634,7 +634,7 @@ if (GMallocBinnedPerThreadCaches && bTrimThreadCaches)
 {
 	FMallocBinnedCommonUtils::Trim(*this);
 
-	// Unreal doesn't does this, adding here to allow tiny unreal to fully evict all caches
+	// Unreal doesn't do this, adding here to allow tiny unreal to fully evict all caches
 	for (uint8_t PoolIndex = 0; PoolIndex != UE_MB2_SMALL_POOL_COUNT; ++PoolIndex)
 	{
 		while (FBundleNode* BundleToRecycle = Private::GGlobalRecycler.PopBundle(PoolIndex))
@@ -674,7 +674,14 @@ bool FMallocBinned2::UseSmallAlloc(size_t Size, uint32_t Alignment)
 {
 	// One branch, not two
 	return ((Size <= UE_MB2_MAX_SMALL_POOL_SIZE) &
-		(Alignment <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT)); // If something has an alignment greater than 16, it's considered a large allocation
+		(Alignment <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT));
+	// Alignment will be ignored for requests in the range [0, 16], this is not a problem
+	// for powers of two in such a range [2, 4, 8, 16], as the design of MB2 guarantees that
+	// every start address of a bin is aligned on a boundary 16 (a multiple of 16), so each start address is aligned to 2, 4, 8 and 16 for free, e.g.:
+	// 0x180010 % 0x2 == 0
+	// 0x180020 % 0x4 == 0
+	// 0x180030 % 0x8 == 0
+	// 0x180040 % 0x10 == 0
 	// Only allocate from the small pools if the size is small enough and the alignment isn't crazy large.
 	// With large alignments, we'll waste a lot of memory allocating an entire page, but such alignments are highly unlikely in practice.
 }
@@ -712,7 +719,7 @@ void* FMallocBinned2::MallocSelect(size_t Size, uint32_t Alignment, bool bUseSma
 {
 	if (!bUseSmallPool)
 	{
-		// bUseSmallPool = PromoteToLargerBin(Size, Alignment, *this); TODO
+		bUseSmallPool = PromoteToLargerBin(Size, Alignment, *this);
 	}
 
 	if (bUseSmallPool)

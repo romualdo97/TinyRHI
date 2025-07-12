@@ -27,4 +27,26 @@ struct FGenericPlatformMath
 		}
 		return A;
 	}
+
+	/** Returns higher value in a generic way */
+	template <typename T>
+	[[nodiscard]] static constexpr T Max(T A, T B)
+	{
+		// Even though this should be covered by the variadic, we still need this overload because of the many instances of
+		// FMath::Max<T>(a, b) with an explicit template parameter, which needs to continue to be supported.
+
+		return (B < A) ? A : B;
+	}
+
+	template <
+		typename T, typename... OtherTypes>
+		requires (std::is_same_v<T, OtherTypes> && ...)
+	[[nodiscard]] static constexpr T Max(T A, OtherTypes... Others)
+	{
+		if constexpr (sizeof...(OtherTypes) > 0)
+		{
+			A = FGenericPlatformMath::Max(A, FGenericPlatformMath::Max(Others...));
+		}
+		return A;
+	}
 };
