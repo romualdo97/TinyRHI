@@ -238,6 +238,23 @@ struct FMallocBinned2::Private
 
 MallocBinnedPrivate::TGlobalRecycler<UE_MB2_SMALL_POOL_COUNT> FMallocBinned2::Private::GGlobalRecycler;
 
+/**
+ * Check if size is a multiple of MIN_SMALL_POOL_Alignment and if is smaller than 16*2**32 ~= 64GB bytes
+ * @param Size Size to check
+ * @return True if size is supported, false otherwise
+ */
+static bool IsSupportedSize(size_t Size)
+{
+	// Check if size is a multiple of MIN_SMALL_POOL_Alignment
+	bool bResult = IsAligned(Size, UE_MBC_MIN_SMALL_POOL_ALIGNMENT);
+
+	// Requested size cannot be bigger than 16 * 4'294'967'296 bytes or ~64GB,
+	// This is mostly because FPoolInfo::AllocSize is a uint32_t
+	bResult = bResult &&
+		(Size >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT) <= size_t(std::numeric_limits<uint32_t>::max());
+	return bResult;
+}
+
 FMallocBinned2::FPoolInfo::FPoolInfo()
 	: Taken(0)
 	, Canary(ECanary::Unassigned)
@@ -373,7 +390,7 @@ void FMallocBinned2::FPoolInfo::Link(FPoolInfo*& PrevNext)
 	PrevNext        = this;
 }
 
-void FMallocBinned2::FPoolInfo::Unlink()
+void FMallocBinned2::FPoolInfo::Unlink() // NOLINT(*-make-member-function-const)
 {
 	// If we have a `Next` pointer
 	if (Next)
@@ -403,12 +420,12 @@ size_t FMallocBinned2::FPoolInfo::GetOsAllocatedBytes() const
 void FMallocBinned2::FPoolInfo::SetOSAllocationSizes(size_t InRequestedBytes, UPTRINT InAllocatedBytes)
 {
 	CheckCanary(ECanary::FirstFreeBlockIsOSAllocSize);
-	assert(InRequestedBytes != 0);                // Shouldn't be pooling zero byte allocations
-	assert(InAllocatedBytes >= InRequestedBytes); // We must be allocating at least as much as we requested
-	// assert(IsSupportedSize(InRequestedBytes)); // TODO We must be allocating a size we can store
+	assert(InRequestedBytes != 0);					// Shouldn't be pooling zero byte allocations
+	assert(InAllocatedBytes >= InRequestedBytes);	// We must be allocating at least as much as we requested
+	assert(IsSupportedSize(InRequestedBytes));		// We must be allocating a size we can store, note that the field AllocSize is uint32
 
 	// How many times is 2^MIN_SMALL_POOL_ALIGNMENT contained in the requested bytes
-	// InRequestedBytes / 2^MIN_SMALL_POOL_ALIGNMENT
+	// InRequestedBytes / 2^MIN_SMALL_POOL_ALIGNMENT == InRequestedBytes / 16
 	AllocSize      = uint32_t(InRequestedBytes >> UE_MBC_MIN_SMALL_POOL_ALIGNMENT_SHIFT);
 	FirstFreeBlock = reinterpret_cast<FFreeBlock*>(InAllocatedBytes);
 }
@@ -813,7 +830,62 @@ void* FMallocBinned2::MallocExternalSmall(size_t Size, uint32_t Alignment)
 
 void* FMallocBinned2::MallocExternalLarge(size_t Size, uint32_t Alignment)
 {
-	return nullptr;
+	static_assert(DEFAULT_ALIGNMENT <= UE_MBC_MIN_SMALL_POOL_ALIGNMENT, "DEFAULT_ALIGNMENT is assumed to be zero"); // Used below
+
+	Alignment = FMath::Max<uint32_t>(Alignment, UE_MBC_MIN_SMALL_POOL_ALIGNMENT); // Ignore alignment between [0, 15]
+	Size = Align(
+		FMath::Max((size_t)1, Size), // Handle a size 0 as a request for 1 byte
+			Alignment); // Make size a multiple of the requested alignment
+
+	assert(FMath::IsPowerOfTwo(Alignment)); // Invalid Malloc alignment: '%u' is not a power of two
+	assert(Alignment <= GMB2PageSize); // Invalid Malloc alignment: '%u' is greater than the page size '%u'
+	assert(IsSupportedSize(Size)); // Invalid Malloc size: '%" SIZE_T_FMT "'
+
+	// Align size to the virtual memory page (4096 == 2**12)
+	const size_t AlignedSize = Align(Size, OsAllocationGranularity);
+
+	// LLM_PLATFORM_SCOPE(ELLMTag::FMalloc);
+
+	FPoolInfo* Pool;
+	void*      Result;
+	{
+		// NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned2_MallocExternalLarge);
+
+		std::scoped_lock Lock(ExternalAllocMutex);
+
+		// Use OS for non-pooled allocations.
+		Result = CachedOSPageAllocator.Allocate(AlignedSize, 0, &ExternalAllocMutex);
+		if (!Result)
+		{
+			ExternalAllocMutex.unlock();
+			OutOfMemory(AlignedSize);  // OutOfMemory is fatal and does not return
+		}
+
+		Pool = Internal::GetOrCreatePoolInfo(*this, Result, FPoolInfo::ECanary::FirstFreeBlockIsOSAllocSize);
+	}
+
+	// Check if result address is a multiple of the requested alignment
+	if (!IsAligned(Result, Alignment))
+	{
+		TINY_LOG(
+			LogMemory,
+			ELogVerbosity::Fatal,
+			"FMallocBinned2 alignment was too large for OS. Alignment=%d   Ptr=%p", Alignment, Result);
+	}
+
+	// Check if result address is a multiple of the 2**16 boundary
+	assert(IsAligned(Result, GMB2PageSize) && IsOSAllocation(Result));
+
+// #if UE_MB2_ALLOCATOR_STATS
+// 	AllocatedLargePoolMemory.fetch_add(Size, std::memory_order_relaxed);
+// 	AllocatedLargePoolMemoryWAlignment.fetch_add(AlignedSize, std::memory_order_relaxed);
+// #endif
+
+	// Create pool and track the requested and allocated sizes in the pool object.
+	assert(Size > 0 && Size <= AlignedSize && AlignedSize >= OsAllocationGranularity);
+	Pool->SetOSAllocationSizes(Size, AlignedSize);
+
+	return Result;
 }
 
 void* FMallocBinned2::ReallocInternal(void* Ptr, size_t NewSize, uint32_t Alignment)
@@ -888,11 +960,42 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 		{
 			BundlesToRecycle->NextBundle = nullptr;
 			Private::FreeBundles(*this, BundlesToRecycle, BinSize, PoolIndex);
-// #if UE_MB2_ALLOCATOR_STATSs
+#if UE_MB2_ALLOCATOR_STATS
+			if (!Lists)
+			{
+				// Lists track their own stat track them instead in the global stat if we don't have lists
+				AllocatedSmallPoolMemory.fetch_sub((int64)BinSize, std::memory_order_relaxed);
+			}
+#endif
 		}
 	}
+	else if (Ptr)
+	{
+		std::lock_guard Lock(ExternalAllocMutex);
+		FPoolInfo* Pool = Internal::FindPoolInfo(*this, Ptr);
+		if (!Pool)
+		{
+			TINY_LOG(LogMemory, ELogVerbosity::Fatal, "FMallocBinned2 Attempt to free an unrecognized pointer %p", Ptr);
+		}
 
-	// TODO Handle large allocations
+		const size_t PoolOsBytes = Pool->GetOsAllocatedBytes();
+		const size_t PoolOSRequestedBytes = Pool->GetOSRequestedBytes();
+
+#if UE_MB2_ALLOCATOR_STATS
+		AllocatedLargePoolMemory.fetch_sub((int64)PoolOSRequestedBytes, std::memory_order_relaxed);
+		AllocatedLargePoolMemoryWAlignment.fetch_sub((int64)PoolOsBytes, std::memory_order_relaxed);
+#endif
+
+		assert(PoolOSRequestedBytes <= PoolOsBytes); // FMallocBinned2::FreeExternal %d %d int32(PoolOSRequestedBytes), int32(PoolOsBytes));
+		Pool->SetCanary(FPoolInfo::ECanary::Unassigned, true, false);
+
+		// Free an OS allocation.
+		CachedOSPageAllocator.Free(
+			Ptr,
+			PoolOsBytes,
+			&ExternalAllocMutex,
+			/*bThreadIsTimeCritical*/ FPerThreadFreeBlockLists::Get() != nullptr /*&& GBinned2MoveOSFreesOffTimeCriticalThreads != 0*/);
+	}
 }
 
 void FMallocBinned2::CanaryFail(const FFreeBlock* Block) const

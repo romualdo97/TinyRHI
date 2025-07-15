@@ -92,7 +92,7 @@ public:
 		ECanary		Canary;
 
 		/**
-		 * Only for large allocations, number of bytes allocated
+		 * Only for large allocations, number of units of 16 bytes allocated
 		 */
 		uint32_t	AllocSize;
 
