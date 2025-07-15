@@ -976,6 +976,7 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 		if (!Pool)
 		{
 			TINY_LOG(LogMemory, ELogVerbosity::Fatal, "FMallocBinned2 Attempt to free an unrecognized pointer %p", Ptr);
+			return;
 		}
 
 		const size_t PoolOsBytes = Pool->GetOsAllocatedBytes();
