@@ -268,7 +268,7 @@ private:
 		uint8_t PoolIndex;				// Index of this pool
 
 		// Normally this value just functions as a canary to detect invalid memory state.
-		// When process forking is supported, it's still a canary but it has two valid values.
+		// When process forking is supported, it's still a canary, but it has two valid values.
 		// One value is used pre-fork and one post-fork and the value is used to avoid freeing memory in pages shared with the parent process.
 		EBlockCanary CanaryAndForkState;
 
