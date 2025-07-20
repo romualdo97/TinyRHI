@@ -1,4 +1,4 @@
-﻿#include <iostream>
+﻿/*#include <iostream>
 #include <VulkanDynamicRHI.h>
 #include <SomethingElse.h>
 #include <Nested/SomethingNested.h>
@@ -19,3 +19,4 @@ void FVulkanRHI::SayHello()
 {
     std::cout << "Hello World! Calling Vulkan macro: " << VK_API_VERSION_MAJOR(3223434323423432414) << "\n";
 }
+*/

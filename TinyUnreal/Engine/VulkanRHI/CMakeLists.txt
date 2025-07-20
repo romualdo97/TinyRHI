@@ -6,10 +6,10 @@
 target_link_libraries(VulkanRHI PUBLIC Core)
 
 # Look for the VulkanSDK
-find_package(Vulkan REQUIRED)
-if(Vulkan_FOUND)
-    target_link_libraries(VulkanRHI PRIVATE Vulkan::Headers)
-endif()
+#find_package(Vulkan REQUIRED)
+#if(Vulkan_FOUND)
+#    target_link_libraries(VulkanRHI PRIVATE Vulkan::Headers)
+#endif()
 
 # Define the symbol stating we are using the declspec(dllexport) when building
 if(BUILD_SHARED_LIBS)

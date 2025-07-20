@@ -16,10 +16,9 @@ FUtf8String LexToString(const ELogVerbosity Verbosity)
         case ELogVerbosity::Verbose:
             return FUtf8String("Verbose");
         case ELogVerbosity::Num:
-            return FUtf8String("Unknown");
-    }
-
-    return FUtf8String("Unknown");
+		default:
+			return FUtf8String("Unknown");
+	}
 }
 
 ELogVerbosity StringToLex(const FUtf8String& Verbosity)
