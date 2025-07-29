@@ -20,7 +20,7 @@
 // 		Description: Constants to configure the allocator
 // 2. FMallocBinnedCommonBase
 // 		Description: Container types and fields related to metadata for
-//		tracking memory that was been returned to the allocator (memory owned by the thread local cache or the thread shared cache)
+//		tracking memory that has been returned to the allocator (memory owned by the thread local cache or the thread shared cache)
 // 		A. FBundleNode
 //			Description: Tracks a bin that has been returned to the allocator
 //		B. FPtrToPoolMapping
@@ -416,7 +416,7 @@ protected:
 
 	std::atomic<uint64_t> MemoryTrimEpoch{ 0 }; // Last time that we tried to flush as mush memory as possible from all local thread caches (and return it to OS)
 
-	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows), used mostly for large allocations (which are not binned)
+	static uint32_t OsAllocationGranularity; // The minimum memory allocation size allowed by the operating system (4 kb == 2**12 bytes on windows), used for large allocations (which are not binned) and for metadata
     static uint32_t BinnedTlsSlot; // The ThreadLocalStorage slot index used by this allocator
 };
 
@@ -519,7 +519,7 @@ protected:
 				// Create a PoolPage if not existent yet
 				if (!Collision->FirstPool)
 				{
-					Collision->BucketIndex = BucketIndexCollision; // Store a collision index number to distringuish different nodes in the same bucket
+					Collision->BucketIndex = BucketIndexCollision; // Store a collision index number to distinguish different nodes in the same bucket
 					Collision->FirstPool = CreatePoolArray(Allocator.NumPoolsPerPage); // Create the pool page
 					Collision->FirstPool[PoolIndex].SetCanary(Kind, false, true);
 					return &Collision->FirstPool[PoolIndex]; // Return the pool that will track the received key (bin ptr)
@@ -568,7 +568,7 @@ protected:
 			}
 			else
 			{
-				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false); // TODO
+				NewBucket->FirstPool[PoolIndex].SetCanary(Kind, false, false);
 			}
 
 			NewBucket->BucketIndex = BucketIndexCollision; // Set the node collision identifier
@@ -609,9 +609,9 @@ protected:
 	};
 
 	/**
-	* A thread local cache of FreeBlock's that we're returned to the allocator, in this context the managed memory
-	* is reinterpreted as a FBundleNode which is a pointer to a bin inside a FFreeBlock (A FFreeBlock is sequential
-	* array of bins of the same size).
+	* A thread local cache of FreeBlock's that we have returned to the allocator, in this context the managed memory
+	* is reinterpreted as a FBundleNode which is a pointer to a bin, when the pointer is not cached the memory is
+	* is reinterpreted as a FFreeBlock (A FFreeBlock is sequential array of one or bins of the same size that are uncached).
 	*/
 	struct FPerThreadFreeBlockLists
 	{
@@ -620,18 +620,18 @@ protected:
 #if GMallocBinnedPerThreadCaches
 			// Romu: Get the bins that were returned to this thread local cache,
 			// when client code returns memory to the allocator (via Free), the returned bin is
-			// held by this thread local container, afterwards if the same thread request a bin of similar size
+			// held by this thread local container, afterward if the same thread request a bin of similar size
 			// the bin will be fetched from this cache
 			FPerThreadFreeBlockLists* ThreadSingleton =
 					FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot) ?
-						reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot)):
+						static_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot)):
 						nullptr;
 
 			// Unreal Says:
 			// If the current thread doesn't have the Lock, we can't return the TLS cache for being used on the current thread as we risk racing with another thread doing trimming.
 			// This can only happen in such a scenario.
 			//
-			//  FMemory::MarkTLSCachesAsUnusedOnCurrentThread(); <----- romu: this potentially starts a trim
+			//  FMemory::MarkTLSCachesAsUnusedOnCurrentThread(); <----- Romu: this potentially starts a trim
 			//  Node->Event->Wait(); <----- UNSAFE to use the TLS cache by its owner thread but can happen when the wait implementation allocates or frees something.
 			//  FMemory::MarkTLSCachesAsUsedOnCurrentThread();
 			if (ThreadSingleton && ThreadSingleton->bLockedByOwnerThread)
@@ -646,7 +646,7 @@ protected:
 		static void SetTLS()
 		{
 			assert(FPlatformTLS::IsValidTlsSlot(BinnedTlsSlot));
-			FPerThreadFreeBlockLists* ThreadSingleton = reinterpret_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot));
+			FPerThreadFreeBlockLists* ThreadSingleton = static_cast<FPerThreadFreeBlockLists*>(FPlatformTLS::GetTlsValue(BinnedTlsSlot)); // NOLINT(*-use-auto)
 			if (!ThreadSingleton)
 			{
 				// Initialize the object that will handle the local thread cache
@@ -806,7 +806,7 @@ protected:
 
 	static void RegisterThreadFreeBlockLists(FPerThreadFreeBlockLists* FreeBlockLists)
 	{
-		//NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_RegisterThreadFreeBlockLists);
+		// NOALLOC_SCOPE_CYCLE_COUNTER(STAT_FMallocBinned_RegisterThreadFreeBlockLists);
 		std::scoped_lock Lock(GetFreeBlockListsRegistrationMutex());
 		GetRegisteredFreeBlockLists().push_back(FreeBlockLists);
 	}

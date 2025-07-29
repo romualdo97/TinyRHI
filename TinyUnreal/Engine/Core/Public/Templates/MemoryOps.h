@@ -21,7 +21,7 @@ template <typename ElementType, typename SizeType>
 requires (sizeof(ElementType) > 0 && !TIsZeroConstructType<ElementType>::Value) // This overload is used when we need to call object's constructors to initialize the memory
 void DefaultConstructItems(void* Address, SizeType Count)
 {
-	ElementType* Element = reinterpret_cast<ElementType*>(Address);
+	ElementType* Element = static_cast<ElementType*>(Address);
 	while (Count)
 	{
 		::new(reinterpret_cast<void*>(Element)) ElementType;

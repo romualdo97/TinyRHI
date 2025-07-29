@@ -338,7 +338,7 @@ private:
 		FPoolList ExhaustedPools;
 		uint32_t BinSize = 0;
 
-		// TODO
+		  // TODO
 // #if UE_MB2_ALLOCATOR_STATS
 // 		uint32 TotalUsedBins = 0;			// Used to calculated load factor, i.e.:
 // 		uint32 TotalAllocatedBins = 0;		// used bins divided by total bins number in all allocated blocks
@@ -363,18 +363,18 @@ public:
 	// =========================================
 public:
 	FMallocBinned2();
-	virtual ~FMallocBinned2() = default;
+	~FMallocBinned2() override = default;
 
-	[[nodiscard]] virtual void* Malloc(size_t Size, uint32_t Alignment) override;
-	[[nodiscard]] virtual void* Realloc(void* Ptr, size_t NewSize, uint32_t Alignment) override;
-	virtual void Free(void* Ptr) override;
+	[[nodiscard]] void* Malloc(size_t Size, uint32_t Alignment) override;
+	[[nodiscard]] void* Realloc(void* Ptr, size_t NewSize, uint32_t Alignment) override;
+	void Free(void* Ptr) override;
 
-	virtual void Trim(bool bTrimThreadCaches) override;
-	[[nodiscard]] virtual size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
-	[[nodiscard]] virtual bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
-	[[nodiscard]] virtual bool IsInternallyThreadSafe() const override;
+	void Trim(bool bTrimThreadCaches) override;
+	[[nodiscard]] size_t QuantizeSize(size_t Count, uint32_t Alignment) override;
+	[[nodiscard]] bool GetAllocationSize(void* Ptr, size_t& SizeOut) override;
+	[[nodiscard]] bool IsInternallyThreadSafe() const override;
 
-	[[nodiscard]] virtual const char* GetDescriptiveName() override;
+	[[nodiscard]] const char* GetDescriptiveName() override;
 
 	// =========================================
 	// Internal implementation

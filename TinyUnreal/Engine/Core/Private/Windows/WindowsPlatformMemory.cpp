@@ -37,16 +37,19 @@ const FPlatformMemoryConstants& FWindowsPlatformMemory::GetConstants()
     // No initialized?
     if (MemoryConstants.TotalPhysical == 0)
     {
-        // Gather platform memory constants.
+        // Gather platform memory constants. https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex
         MEMORYSTATUSEX MemoryStatusEx;
-        memset(&MemoryStatusEx, 0, sizeof(MemoryStatusEx));
+        FMemory::Memset(&MemoryStatusEx, 0, sizeof(MemoryStatusEx));
         MemoryStatusEx.dwLength = sizeof(MemoryStatusEx);
         ::GlobalMemoryStatusEx(&MemoryStatusEx);
 
+    	// https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-system_info
         SYSTEM_INFO SystemInfo;
-        memset(&SystemInfo, 0, sizeof(SystemInfo));
+        FMemory::Memset(&SystemInfo, 0, sizeof(SystemInfo));
         ::GetSystemInfo(&SystemInfo);
-
+    	
+    	// VirtualAlloc: https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc
+    	
         MemoryConstants.TotalPhysical = MemoryStatusEx.ullTotalPhys;
         // On Windows, ullTotalVirtual is artificial and represent the SKU limitation (128TB on Win10Pro) instead of the commit limit of the system we're after.
         // ullTotalPageFile represents PhysicalMemory + Disk Swap Space, which is the value we care about
@@ -58,8 +61,8 @@ const FPlatformMemoryConstants& FWindowsPlatformMemory::GetConstants()
 
         MemoryConstants.AddressLimit = FPlatformMath::RoundUpToPowerOfTwo64(MemoryConstants.TotalPhysical);
 
-        // Add 999MB so it corresponds to the installed memory
-        MemoryConstants.TotalPhysicalGB = (uint32_t)((MemoryConstants.TotalPhysical + 1024 * 1024 * 1024 - 1) / 1024 / 1024 / 1024);
+        // Add (1 GiB - 1 Byte) to TotalPhysical so it corresponds to the installed memory, My PC says 127GiB without the add 
+        MemoryConstants.TotalPhysicalGB = static_cast<uint32_t>((MemoryConstants.TotalPhysical + 1024 * 1024 * 1024 - 1) / 1024 / 1024 / 1024);
     }
 
     return MemoryConstants;

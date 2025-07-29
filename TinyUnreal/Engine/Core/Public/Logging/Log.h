@@ -21,7 +21,7 @@ enum class ELogVerbosity : uint8_t
 };
 
 /** Converts the LogVerbosity to string */
-FUtf8String LexToString(ELogVerbosity Verbosity);
+FUtf8String LexToString(const ELogVerbosity Verbosity);
 ELogVerbosity StringToLex(const FUtf8String& Verbosity);
 
 /** Log category entry */

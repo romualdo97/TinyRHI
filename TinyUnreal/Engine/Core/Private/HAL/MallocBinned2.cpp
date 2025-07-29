@@ -591,7 +591,7 @@ FMallocBinned2::FMallocBinned2()
 			assert(PoolIndex != UE_MB2_SMALL_POOL_COUNT);
 		}
 		assert(PoolIndex < 256);
-		*IndexEntry++ = uint8_t(PoolIndex);
+		*IndexEntry++ = static_cast<uint8_t>(PoolIndex);
 	}
 
 	AllocateHashBuckets();
@@ -711,8 +711,7 @@ void* FMallocBinned2::MallocInternal(size_t Size, uint32_t Alignment)
 	if (bUseSmallPool)
 	{
 		// Try to fulfill the allocation request from the thread local cache
-		FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get();
-		if (Lists)
+		if (FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get())
 		{
 			// Gets from the partial bundle or from the full bundle if this exists (in that case full will be the new partial)
 			const uint32_t PoolIndex = BoundSizeToPoolIndex(Size, MemSizeToPoolIndex);
@@ -834,7 +833,7 @@ void* FMallocBinned2::MallocExternalLarge(size_t Size, uint32_t Alignment)
 
 	Alignment = FMath::Max<uint32_t>(Alignment, UE_MBC_MIN_SMALL_POOL_ALIGNMENT); // Ignore alignment between [0, 15]
 	Size = Align(
-		FMath::Max((size_t)1, Size), // Handle a size 0 as a request for 1 byte
+		FMath::Max(static_cast<size_t>(1), Size), // Handle a size 0 as a request for 1 byte
 			Alignment); // Make size a multiple of the requested alignment
 
 	assert(FMath::IsPowerOfTwo(Alignment)); // Invalid Malloc alignment: '%u' is not a power of two
@@ -930,18 +929,18 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 		FFreeBlock* BasePtr = GetPoolHeaderFromPointer(Ptr);
 		CanaryTest(BasePtr);
 
-		uint16_t BinSize = BasePtr->BinSize;
 		uint8_t PoolIndex = BasePtr->PoolIndex;
+		uint16_t BinSize = BasePtr->BinSize;
 
 		// Get bundle that will be recycled into the thread shared cache
 		FBundleNode* BundlesToRecycle = nullptr;
 		if (FPerThreadFreeBlockLists* Lists = FPerThreadFreeBlockLists::Get())
 		{
-			// At this point we know that the thread local cache is full otherwise FMallocBinned2::FreeInternal (FreeInline in unreal)
-			// would have early returned.
-			// Flush the FullBundle from the thread local cache into the thread shared cache
-			// so we make space in the thread local cache for the passed Ptr (which points to a bin), if the FullBundle cannot be recycled by
-			// the thread shared cache it gets returned by `Lists->RecycleFullBundle`
+			// At this point we know that the thread local cache is full otherwise FMallocBinned2::FreeInternal
+			// (FreeInline in unreal) would have early returned. Flush the FullBundle from the thread local cache into
+			// the thread shared cache so we make space in the thread local cache for the passed Ptr (which points to a
+			// bin), if the FullBundle cannot be recycled by the thread shared cache it gets returned by
+			// `Lists->RecycleFullBundle`
 			BundlesToRecycle = Lists->RecycleFullBundle(PoolIndex, Private::GGlobalRecycler);
 			const bool bPushed = Lists->Free(Ptr, PoolIndex, BinSize); // Push the ptr into the thread local cache
 			assert(bPushed); // As we just freed the full bundle this cache is expected to have room to push
@@ -953,9 +952,10 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 			BundlesToRecycle->NextNodeInCurrentBundle = nullptr;
 		}
 
-		// Return the bins in bundle to the respective PoolInfo tracking availability of the bins (By chaining to the PoolInfo::FirstFreeBlock linked list)
-		// Afterward, if none of the bins in the PoolInfo are taken by client code, nor a cache, we return the entire FreeBlock memory to the paged allocator
-		// which could subsequently try to return the memory to the operating system
+		// Return the bins in bundle to the respective PoolInfo tracking availability of the bins (By chaining to the
+		// PoolInfo::FirstFreeBlock linked list) Afterward, if none of the bins in the PoolInfo are taken by client
+		// code, nor a cache, we return the entire FreeBlock memory to the paged allocator which could subsequently try
+		// to return the memory to the operating system
 		if (BundlesToRecycle)
 		{
 			BundlesToRecycle->NextBundle = nullptr;
@@ -964,7 +964,7 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 			if (!Lists)
 			{
 				// Lists track their own stat track them instead in the global stat if we don't have lists
-				AllocatedSmallPoolMemory.fetch_sub((int64)BinSize, std::memory_order_relaxed);
+				AllocatedSmallPoolMemory.fetch_sub((int64) BinSize, std::memory_order_relaxed);
 			}
 #endif
 		}
@@ -983,22 +983,20 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 		const size_t PoolOSRequestedBytes = Pool->GetOSRequestedBytes();
 
 #if UE_MB2_ALLOCATOR_STATS
-		AllocatedLargePoolMemory.fetch_sub((int64)PoolOSRequestedBytes, std::memory_order_relaxed);
-		AllocatedLargePoolMemoryWAlignment.fetch_sub((int64)PoolOsBytes, std::memory_order_relaxed);
+		AllocatedLargePoolMemory.fetch_sub((int64) PoolOSRequestedBytes, std::memory_order_relaxed);
+		AllocatedLargePoolMemoryWAlignment.fetch_sub((int64) PoolOsBytes, std::memory_order_relaxed);
 #endif
 
-		assert(PoolOSRequestedBytes <= PoolOsBytes); // FMallocBinned2::FreeExternal %d %d int32(PoolOSRequestedBytes), int32(PoolOsBytes));
+		assert(PoolOSRequestedBytes <=
+			   PoolOsBytes); // FMallocBinned2::FreeExternal %d %d int32(PoolOSRequestedBytes), int32(PoolOsBytes));
 		Pool->SetCanary(FPoolInfo::ECanary::Unassigned, true, false);
 
 		// Free an OS allocation.
-		CachedOSPageAllocator.Free(
-			Ptr,
-			PoolOsBytes,
-			&ExternalAllocMutex,
-			/*bThreadIsTimeCritical*/ FPerThreadFreeBlockLists::Get() != nullptr /*&& GBinned2MoveOSFreesOffTimeCriticalThreads != 0*/);
+		CachedOSPageAllocator.Free(Ptr, PoolOsBytes, &ExternalAllocMutex,
+								   /*bThreadIsTimeCritical*/ FPerThreadFreeBlockLists::Get() !=
+										   nullptr /*&& GBinned2MoveOSFreesOffTimeCriticalThreads != 0*/);
 	}
 }
-
 void FMallocBinned2::CanaryFail(const FFreeBlock* Block) const
 {
 	// Unreal here also conditionally compiles checks for

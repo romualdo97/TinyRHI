@@ -1,5 +1,7 @@
-﻿#include <gtest/gtest.h>
-#include <chrono>
+﻿#include <chrono>
+#include <cmath>
+#include <gtest/gtest.h>
+#include <inttypes.h>
 
 #include "HAL/MallocBinned2.h"
 
@@ -114,13 +116,46 @@ TEST(MallocBinned2, ThreadSafeSingleton)
 	EXPECT_EQ(AllocatorA, AllocatorB);
 }
 
+
+void PrintKey(uint64_t Collision, uint64_t BucketIndex, uint64_t PoolIndex, uint64_t BinAddress)
+{
+	constexpr uint32_t BitsForRelativeBinAddress = 16;
+	constexpr uint32_t BitsForPoolIndex = 11;
+	constexpr uint32_t BitsForBucketIndex = 10;
+	constexpr uint32_t BitsForCollision = 64 - BitsForPoolIndex - BitsForBucketIndex - BitsForRelativeBinAddress;
+
+	uint32_t MaxPoolIndex = pow(2, BitsForPoolIndex);
+	uint32_t MaxBucketIndex = pow(2, BitsForBucketIndex); // For 128GiB physical ram
+	uint32_t MaxCollisionIndex = pow(2, BitsForCollision);
+
+	assert(PoolIndex < MaxPoolIndex);
+	assert(BucketIndex < MaxBucketIndex);
+	assert(Collision < MaxCollisionIndex);
+
+	size_t Key = 
+		(Collision      << BitsForBucketIndex << BitsForPoolIndex << BitsForRelativeBinAddress) |
+		(BucketIndex                          << BitsForPoolIndex << BitsForRelativeBinAddress) |
+		(PoolIndex                                                << BitsForRelativeBinAddress) |
+		BinAddress;
+
+	printf(
+		"0x%016" PRIX64 " %08" PRIX32 " | %04" PRIX16 " | %04" PRIX16 " | %04" PRIX16 "\n",
+		Key,
+		Collision,
+		BucketIndex,
+		PoolIndex,
+		BinAddress);
+}
+
 // Malloc timing
 TEST(MallocBinned2, MallocTiming)
 {
-	// Sore pointers in stack to avoid extra dynamic allocation for the test
-	uint16_t TotalBins = 0;
+	PrintKey(0, 229, 15, 16*2);
+	// PrintKey(0, 229, 10, 16*9);
+	// PrintKey(0, 1, 300, 16*10);
 
-	// Pointers to bins of 16 bytes
+	// Sore pointers in stack to avoid extra dynamic allocation for the test
+	uint16_t TotalBins = 0;// Pointers to bins of 16 bytes
 	void* Pointers[4096 - /*Minus 1 bin for the block header*/ 1 + /** 1 extra allocation to force a new pool */ 1];
 
 	// Assume that MallocBinned2 is active
@@ -128,9 +163,8 @@ TEST(MallocBinned2, MallocTiming)
 	FMemory::SetupTLSCachesOnCurrentThread();
 
 	// First allocation ~45us ~56us
-	void* AllocA;
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationStartTime = std::chrono::high_resolution_clock::now();
-	AllocA = FMemory::Malloc(8);
+	void* AllocA = FMemory::Malloc(8);
 	Pointers[TotalBins++] = AllocA;
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds FirstAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(FirstAllocationEndTime - FirstAllocationStartTime);
