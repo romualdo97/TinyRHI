@@ -73,7 +73,7 @@ FMallocBinned2* FMallocBinned2::MallocBinned2 = nullptr;
  */
 constexpr uint16_t SmallBinSizesInternal[] =
 {
-	//	Bin			|	Page (64KB) partitions	|	Slack leftover per page (64KB)	|	First bin is header
+	//	Bin			|	Page (64KiB) partitions	|	Slack leftover per page (64KiB)	|	First bin is header
 		16, 		//	4096					|	0								|	true
 		32, 		//	2048					|	0								|	true
 		48, 		//	1365					|	16								|	false
@@ -948,7 +948,7 @@ void FMallocBinned2::FreeExternal(void* Ptr)
 		}
 		else
 		{
-			BundlesToRecycle = reinterpret_cast<FBundleNode*>(Ptr);
+			BundlesToRecycle = static_cast<FBundleNode*>(Ptr);
 			BundlesToRecycle->NextNodeInCurrentBundle = nullptr;
 		}
 
@@ -1006,8 +1006,8 @@ void FMallocBinned2::CanaryFail(const FFreeBlock* Block) const
 		ELogVerbosity::Fatal,
 		"FMallocBinned2 Attempt to realloc an unrecognized block %p canary == 0x%x != 0x%x",
 		reinterpret_cast<const void*>(Block),
-		uint32_t(Block->CanaryAndForkState),
-		uint32_t(CurrentCanary));
+		static_cast<uint32_t>(Block->CanaryAndForkState),
+		static_cast<uint32_t>(CurrentCanary));
 }
 
 void FMallocBinned2::CanaryTest(const FFreeBlock* Block) const

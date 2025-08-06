@@ -157,18 +157,19 @@ TEST(MallocBinned2, MallocTiming)
 	// Sore pointers in stack to avoid extra dynamic allocation for the test
 	uint16_t TotalBins = 0;// Pointers to bins of 16 bytes
 	void* Pointers[4096 - /*Minus 1 bin for the block header*/ 1 + /** 1 extra allocation to force a new pool */ 1];
-
+	
 	// Assume that MallocBinned2 is active
 	EXPECT_EQ(FPlatformMemory::AllocatorToUse, FPlatformMemory::EMemoryAllocatorToUse::Binned2);
 	FMemory::SetupTLSCachesOnCurrentThread();
-
+	
 	// First allocation ~45us ~56us
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationStartTime = std::chrono::high_resolution_clock::now();
 	void* AllocA = FMemory::Malloc(8);
 	Pointers[TotalBins++] = AllocA;
+	FMemory::Free(AllocA);	
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds FirstAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(FirstAllocationEndTime - FirstAllocationStartTime);
-
+	
 	// Exhaust the added 32 allocations in the thread local cache
 	for (uint8_t Count = 0; Count < 32; ++Count)
 	{
@@ -180,7 +181,7 @@ TEST(MallocBinned2, MallocTiming)
 		const std::chrono::microseconds ThreadLocalAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(ThreadLocalAllocationEndTime - ThreadLocalAllocationStartTime);
 		EXPECT_LT(ThreadLocalAllocationDuration, FirstAllocationDuration); // Just added for debugging
 	}
-
+	
 	// Exhaust the full block page of bins
 	uint32_t RemainingBins = 4096 - 32 /* First 32 extra Allocations */ - 1 /* First Allocations */ - 1 /* Bin For Header block */;
 	for (uint32_t Count = 0; Count < RemainingBins; ++Count)
@@ -193,19 +194,19 @@ TEST(MallocBinned2, MallocTiming)
 		const std::chrono::microseconds AllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationEndTime - AllocationStartTime);
 		EXPECT_LT(AllocationDuration, FirstAllocationDuration); // Just added for debugging
 	}
-
+	
 	// Exhausted the first pool ~10u ~12u
 	// const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallStartTime = std::chrono::high_resolution_clock::now();
 	// AllocA = FMemory::Malloc(8);
 	// Pointers[Index++] = AllocA;
 	// const std::chrono::time_point<std::chrono::high_resolution_clock> AllocationWithKernelCallEndTime = std::chrono::high_resolution_clock::now();
 	// const std::chrono::microseconds AllocationWithKernelCallDuration = std::chrono::duration_cast<std::chrono::microseconds>(AllocationWithKernelCallEndTime - AllocationWithKernelCallStartTime);
-
+	
 	for (uint32_t Index = 0; Index < TotalBins; ++Index)
 	{
 		FMemory::Free(Pointers[Index]);
 	}
-
+	
 	FMemory::Trim();
 	FMemory::ClearAndDisableTLSCachesOnCurrentThread();
 }

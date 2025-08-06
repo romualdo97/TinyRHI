@@ -38,7 +38,7 @@
 #endif
 
 #if !defined(UE_DEFAULT_GMallocBinnedPerThreadCaches)
-#	define UE_DEFAULT_GMallocBinnedPerThreadCaches			1
+#	define UE_DEFAULT_GMallocBinnedPerThreadCaches			0
 #endif
 // #	define UE_DEFAULT_GMallocBinnedPerThreadCaches		1
 
@@ -825,7 +825,7 @@ protected:
 	void AllocateHashBuckets()
 	{
 		const uint64_t MaxHashBuckets = PtrToPoolMapping.GetMaxHashBuckets();
-		const uint64_t HashAllocSize = Align(MaxHashBuckets * sizeof(FPoolHashBucket), OsAllocationGranularity); // When 128GB of physical memory 1024 * 32 = 32768 bytes
+		const uint64_t HashAllocSize = Align(MaxHashBuckets * sizeof(FPoolHashBucket), OsAllocationGranularity); // When 128GB of physical memory 1024 * 32 = 32768 bytes and alignment is 4096
 		HashBuckets = reinterpret_cast<FPoolHashBucket*>(AllocType::AllocateMetaDataMemory(HashAllocSize));
 		// UE_MBC_UPDATE_STATS(HashMemory += HashAllocSize); // TODO
 		assert(HashBuckets);
