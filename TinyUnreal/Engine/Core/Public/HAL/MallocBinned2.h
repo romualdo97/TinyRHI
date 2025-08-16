@@ -46,7 +46,7 @@ class FMallocBinned2 : public TMallocBinnedCommon<FMallocBinned2, UE_MB2_SMALL_P
 
 public:
 	/**
-	 * Book-keeps the "availability" status of a range of memory of 2**16 bytes,
+	 * Book-keeps the "availability" status of a range of memory of 2**16 bytes (if small allocation otherwise it holds the size of the large allocation),
 	 * "available" means memory that can be used by any thread to satisfy a Malloc request,
 	 * in other words, this tracks memory that is not owned by the thread local nor the thread shared caches
 	 * nor the client code.

@@ -141,7 +141,7 @@ protected:
             // Right shift that will be applied to a pointer
             HashKeyShift = PtrToPoolPageBitShift + PoolPageToPoolBitShift;
 
-            // Mask that will
+            // Mask the bits encoding the pool index
             PoolMask = (1ull << PoolPageToPoolBitShift) - 1;
 
             // Calculate the max num of hash buckets depending on the total available physical memory
