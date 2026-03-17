@@ -6,5 +6,8 @@
 template <class T>
 struct TIsZeroConstructType
 {
-	constexpr static bool Value = std::disjunction<std::is_enum<T>, std::is_arithmetic<T>, std::is_pointer<T>>::value;
+	constexpr static bool Value = std::disjunction_v<
+		std::is_enum<T>,
+		std::is_arithmetic<T>,
+		std::is_pointer<T>>;
 };

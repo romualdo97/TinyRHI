@@ -2,8 +2,8 @@ add_library(Core)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core
-    PRIVATE cxx_std_20
-    INTERFACE cxx_std_20
+        PRIVATE cxx_std_20
+        INTERFACE cxx_std_20
 )
 
 if(BUILD_TINY_LOGGING)
