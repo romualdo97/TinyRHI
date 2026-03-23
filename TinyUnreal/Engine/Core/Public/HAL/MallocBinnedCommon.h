@@ -657,7 +657,12 @@ protected:
 
 				assert(ThreadSingleton);
 				ThreadSingleton->bLockedByOwnerThread = true;
-				// Romu: Lock below is safe here after the above line (that modified the "critical region")
+				// Romu: Why is the lock being acquired after modifying the critical section? 
+				// code is safe as other cores won't be able to see the newly instanced FPerThreadFreeBlockLists as
+				// RegisterThreadFreeBlockLists has not been called yet, which is the function that exposes this object to other threads (for trimming operations)
+				// and the object ThreadSingleton carries a dependency into RegisterThreadFreeBlockLists(ThreadSingleton) so they cannot be re-ordered
+				
+				// Romu [Incorrect]: Lock below is safe here after the above line (that modified the "critical region")
 				// because it's implemented using an Acquire semantic which means that instructions above
 				// won't be reordered after the instruction below (by the processor or compiler), this is safe on MCA (multi-copy atomic)
 				// architectures like x86_64 (Which guarantees that when a write is visible to one thread other than its originating thread,
