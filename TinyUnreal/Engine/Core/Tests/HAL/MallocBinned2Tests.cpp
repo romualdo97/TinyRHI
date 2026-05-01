@@ -155,7 +155,7 @@ TEST(MallocBinned2, MallocTiming)
 	// PrintKey(0, 1, 300, 16*10);
 
 	// Sore pointers in stack to avoid extra dynamic allocation for the test
-	uint16_t TotalBins = 0;// Pointers to bins of 16 bytes
+	uint16_t TotalBins = 0; // Pointers to bins of 16 bytes
 	void* Pointers[4096 - /*Minus 1 bin for the block header*/ 1 + /** 1 extra allocation to force a new pool */ 1];
 	
 	// Assume that MallocBinned2 is active
@@ -166,7 +166,7 @@ TEST(MallocBinned2, MallocTiming)
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationStartTime = std::chrono::high_resolution_clock::now();
 	void* AllocA = FMemory::Malloc(8);
 	Pointers[TotalBins++] = AllocA;
-	FMemory::Free(AllocA);	
+	// FMemory::Free(AllocA); // commented to avoid double free at for loop that traverses the Pointers array
 	const std::chrono::time_point<std::chrono::high_resolution_clock> FirstAllocationEndTime = std::chrono::high_resolution_clock::now();
 	const std::chrono::microseconds FirstAllocationDuration = std::chrono::duration_cast<std::chrono::microseconds>(FirstAllocationEndTime - FirstAllocationStartTime);
 	
