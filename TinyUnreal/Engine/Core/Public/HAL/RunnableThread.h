@@ -3,7 +3,7 @@
 #include <cinttypes>
 #include "HAL/PlatformAffinity.h"
 #include "Platform.h"
-// #include "Utf8String.h"
+#include "Utf8String.h"
 
 class FRunnable;
 class FEvent;
@@ -16,7 +16,7 @@ class FEvent;
 class FRunnableThread
 {
 	/** Index of TLS slot for FRunnableThread pointer. */
-	// static MODULE_API uint32_t RunnableTlsSlot;
+	static uint32_t RunnableTlsSlot;
 
 public:
 	/**
@@ -40,7 +40,7 @@ public:
 	 *
 	 * @param bShouldPause Whether to pause the thread (true) or resume (false)
 	 */
-	virtual void Suspend(bool bShouldPause = true) = 0;
+	virtual void Suspend(bool bShouldPause) = 0;
 
 	/**
 	 * Tells the thread to exit. If the caller needs to know when the thread has exited, it should use the bShouldWait value.
@@ -52,7 +52,7 @@ public:
 	 * @param bShouldWait	If true, the call will wait infinitely for the thread to exit.					
 	 * @return Always true
 	 */
-	virtual bool Kill(bool bShouldWait = true) = 0;
+	virtual bool Kill(bool bShouldWait) = 0;
 	
 	/** Default constructor. */
 	MODULE_API FRunnableThread();
@@ -62,7 +62,7 @@ public:
 
 protected:
 	/** Holds the name of the thread. */
-	// FUtf8String ThreadName;
+	FUtf8String ThreadName;
 
 	/** The runnable object to execute on this thread. */
 	FRunnable* Runnable;
