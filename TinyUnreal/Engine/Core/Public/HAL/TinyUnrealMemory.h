@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <type_traits>
 
+#include "Platform.h"
 #include "MemoryBase.h"
 #include "PlatformMemory.h"
 
@@ -77,17 +78,17 @@ struct FMemory
 	/**
 	* Set up TLS caches on the current thread. These are the threads that we can trim.
 	*/
-	static void SetupTLSCachesOnCurrentThread();
+	MODULE_API static void SetupTLSCachesOnCurrentThread();
 
 	/**
 	* Clears the TLS caches on the current thread and disables any future caching.
 	*/
-	static void ClearAndDisableTLSCachesOnCurrentThread();
+	MODULE_API static void ClearAndDisableTLSCachesOnCurrentThread();
 
     /**
      * Allocates memory using the active memory allocator
      */
-    static void* Malloc(size_t ByteCount, uint32_t AddressAlignment = DEFAULT_ALIGNMENT);
+    MODULE_API static void* Malloc(size_t ByteCount, uint32_t AddressAlignment = DEFAULT_ALIGNMENT);
 
     /**
      * Reallocates a previously allocated block of memory using the active allocator
@@ -97,7 +98,7 @@ struct FMemory
     /**
      * Frees a previously allocated block of memory
      */
-    static void Free(void* Original);
+    MODULE_API static void Free(void* Original);
 
     /**
      * The real internal size for a previously allocated block of memory
@@ -115,7 +116,7 @@ struct FMemory
     /**
     * Releases as much memory as possible. Must be called from the main thread.
     */
-    static void Trim(bool bTrimThreadCaches = true);
+    MODULE_API static void Trim(bool bTrimThreadCaches = true);
 
 private:
     static FMalloc* GetMalloc();

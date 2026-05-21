@@ -1,16 +1,17 @@
 ﻿#include "CoreGlobals.h"
+#include "Platform.h"
 
 namespace
 {
     bool GEngineExitRequested = false;
 }
 
-bool IsEngineExitRequested()
+MODULE_API bool IsEngineExitRequested()
 {
     return GEngineExitRequested;
 }
 
-void RequestEngineExit()
+MODULE_API void RequestEngineExit()
 {
     GEngineExitRequested = true;
 }

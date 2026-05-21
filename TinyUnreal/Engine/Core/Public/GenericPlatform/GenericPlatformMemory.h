@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "Platform.h"
+
 class FMalloc;
 
 /**
@@ -62,7 +64,7 @@ struct FGenericPlatformMemory
 	};
 
 	/** Current allocator */
-	static EMemoryAllocatorToUse AllocatorToUse;
+	MODULE_API static EMemoryAllocatorToUse AllocatorToUse;
 
     /**
      * Returns the active custom allocator, creates one if not previously done

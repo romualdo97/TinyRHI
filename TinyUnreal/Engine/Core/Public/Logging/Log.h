@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cassert>
 #include <unordered_map>
+#include "Platform.h"
 #include "Utf8String.h"
 
 /** Identifies a log category */
@@ -35,10 +36,10 @@ struct FLogCategory
 /** Tracks the verbosity of each category */
 struct FLogger
 {
-    static void Initialize();
-    static FLogCategoryId GetCategory(const FUtf8String& CategoryName);
-    static const char* GetCategoryName(FLogCategoryId);
-    static bool CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity);
+    MODULE_API static void Initialize();
+    MODULE_API static FLogCategoryId GetCategory(const FUtf8String& CategoryName);
+    MODULE_API static const char* GetCategoryName(FLogCategoryId);
+    MODULE_API static bool CanPrint(const FLogCategoryId CategoryId, const ELogVerbosity Verbosity);
 
 private:
     static bool bIsEnabled;

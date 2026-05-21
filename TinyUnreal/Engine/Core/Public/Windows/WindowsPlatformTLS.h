@@ -1,18 +1,19 @@
 ﻿#pragma once
 #if PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformTLS.h"
+#include "Platform.h"
 
 struct FWindowsPlatformTLS : public FGenericPlatformTLS
 {
     /**
      * Returns the currently executing thread's id
      */
-    static uint32_t GetCurrentThreadId();
+    MODULE_API static uint32_t GetCurrentThreadId();
 
     /**
      * Allocates a thread local store slot
      */
-    static uint32_t AllocTlsSlot();
+    MODULE_API static uint32_t AllocTlsSlot();
 
     /**
      * Sets a value in the specified TLS slot
@@ -20,21 +21,21 @@ struct FWindowsPlatformTLS : public FGenericPlatformTLS
      * @param SlotIndex the TLS index to store it in
      * @param Value the value to store in the slot
      */
-    static void SetTlsValue(uint32_t SlotIndex,void* Value);
+    MODULE_API static void SetTlsValue(uint32_t SlotIndex,void* Value);
 
     /**
      * Reads the value stored at the specified TLS slot
      *
      * @return the value stored in the slot
      */
-    static void* GetTlsValue(uint32_t SlotIndex);
+    MODULE_API static void* GetTlsValue(uint32_t SlotIndex);
 
     /**
      * Frees a previously allocated TLS slot
      *
      * @param SlotIndex the TLS index to store it in
      */
-    static void FreeTlsSlot(uint32_t SlotIndex);
+    MODULE_API static void FreeTlsSlot(uint32_t SlotIndex);
 };
 
 // typedef FWindowsPlatformTLS FPlatformTLS; // Moved to HAL for better auto complete

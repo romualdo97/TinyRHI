@@ -1,6 +1,7 @@
 ﻿#pragma once
 #ifdef PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformMemory.h"
+#include "Platform.h"
 
 // Prefetch
 #define PLATFORM_CACHE_LINE_SIZE	64
@@ -13,12 +14,12 @@ struct FWindowsPlatformMemory : public FGenericPlatformMemory
     /**
      * Returns the active custom allocator, creates one if not previously done
      */
-    static FMalloc* BaseAllocator();
+    MODULE_API static FMalloc* BaseAllocator();
 
     /**
      * @return platform specific memory constants.
      */
-    static const FPlatformMemoryConstants& GetConstants();
+    MODULE_API static const FPlatformMemoryConstants& GetConstants();
 
     /**
      * Allocates pages from the OS.

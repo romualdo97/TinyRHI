@@ -46,6 +46,7 @@ struct FMicrosoftPlatformMathBase : FGenericPlatformMath
 
         // Returns a value between 0 and 63 where LSB (0) and MSB (63)
         // indicating the first bit set (value 1) after scanning from MSB to LSB
+    	// returns 0 if returned source operand (Value) is zero, bsr sets the ZF when the source operand is zero
         if (!_BitScanReverse64(&BitIndex, Value)) BitIndex = -1;
 
         // Two's complement multiplication https://pages.cs.wisc.edu/%7Emarkhill/cs354/Fall2008/beyond354/int.mult.html

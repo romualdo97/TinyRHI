@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "MallocBinnedCommon.h"
 #include "Allocators/CachedOSPageAllocator.h"
+#include "Platform.h"
 
 #define UE_MB2_MAX_CACHED_OS_FREES (64)
 #if PLATFORM_64BITS
@@ -115,7 +116,7 @@ public:
 		 */
 		FPoolInfo** PtrToPrevNext;
 
-		FPoolInfo();
+		MODULE_API FPoolInfo();
 
 		/**
 		 * Check if the canary of this pool equals the passed argument, crashes if not.
@@ -153,7 +154,7 @@ public:
 		 * ie a pointer to the `Next` field in the previous node, given a linked list `A -> Other`, assume `A.Next == PrevNext`
 		 * the insertion will update the linked list to be `A -> this -> Other`
 		 */
-		void Link(FPoolInfo*& PrevNext);
+		MODULE_API void Link(FPoolInfo*& PrevNext);
 
 		/**
 		 * Remove this node from the `Next` chain of the linked list nodes
@@ -162,7 +163,7 @@ public:
 		 * - `B.PtrToPrevNext` will be AddressOf(Head)
 		 * - `Head.Next` will be B
 		 */
-		void Unlink();
+		MODULE_API void Unlink();
 
 		/**
 		 * Large Allocation Only, get the num of bytes requested for this large allocation
