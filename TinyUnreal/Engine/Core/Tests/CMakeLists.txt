@@ -4,6 +4,7 @@
         CoreTests
         HAL/MallocBinned2Tests.cpp
         HAL/PlatformAtomicsTests.cpp
+        HAL/RunnableThreadTests.cpp
         Math/UnrealMathUtilityTests.cpp
         Templates/TemplatesTests.cpp
     )

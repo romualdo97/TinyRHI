@@ -94,6 +94,7 @@ target_sources(
         # Threading
         Public/GenericPlatform/GenericPlatformAffinity.h
         Public/HAL/PlatformAffinity.h
+        Public/HAL/ThreadManager.h
         Public/HAL/RunnableThread.h
         Public/HAL/Runnable.h
         Private/HAL/ThreadingBase.cpp
