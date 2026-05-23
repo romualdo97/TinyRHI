@@ -31,7 +31,7 @@ target_sources(
     PRIVATE
     FILE_SET privateHeaders
     TYPE HEADERS
-    BASE_DIRS Public/ Private/
+    BASE_DIRS Public Private
 )
 
 # Listing all .h and .cpp otherwise CLion intellisense is dumb
@@ -93,11 +93,14 @@ target_sources(
         
         # Threading
         Public/GenericPlatform/GenericPlatformAffinity.h
+        Public/GenericPlatform/GenericPlatformProcess.h
         Public/HAL/PlatformAffinity.h
         Public/HAL/ThreadManager.h
         Public/HAL/RunnableThread.h
         Public/HAL/Runnable.h
         Private/HAL/ThreadingBase.cpp
+        Public/HAL/Event.h
+        Public/HAL/PlatformProcess.h
 )
 
 if(BUILD_WINDOWS)
@@ -132,6 +135,10 @@ if(BUILD_WINDOWS)
             Private/Windows/WindowsRunnableThread.cpp
             
             Public/Windows/PlatformAffinity.h # Not really used, added just to outline Unreal way
+            
+            Private/Windows/WindowsEvent.h
+            Public/Windows/WindowsPlatformProcess.h
+            Private/Windows/WindowsPlatformProcess.cpp
     )
 endif()
 
