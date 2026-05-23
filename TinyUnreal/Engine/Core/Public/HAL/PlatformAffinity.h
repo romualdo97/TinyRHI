@@ -1,7 +1,7 @@
 #pragma once
 
 #ifdef PLATFORM_WINDOWS
-#include "Windows/PlatformAffinity.h" // IWYU pragma: export
+#include "Windows/WindowsPlatformAffinity.h" // IWYU pragma: export
 #endif
 
 /**

@@ -1,5 +1,5 @@
+#include "HAL/ThreadingBase.h"
 #include "CoreGlobals.h"
-#include "HAL/RunnableThread.h"
 
 /*-----------------------------------------------------------------------------
 	FRunnableThread

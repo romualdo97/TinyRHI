@@ -98,9 +98,10 @@ target_sources(
         Public/HAL/ThreadManager.h
         Public/HAL/RunnableThread.h
         Public/HAL/Runnable.h
-        Private/HAL/ThreadingBase.cpp
         Public/HAL/Event.h
         Public/HAL/PlatformProcess.h
+        Public/HAL/ThreadingBase.h
+        Private/HAL/ThreadingBase.cpp
 )
 
 if(BUILD_WINDOWS)
@@ -130,12 +131,11 @@ if(BUILD_WINDOWS)
             Public/Microsoft/MicrosoftPlatformMath.h
             Private/Microsoft/MicrosoftPlatformMath.cpp
 
+            # Threading
+            Public/Windows/WindowsPlatformAffinity.h # Not really used, added just to outline Unreal way
             Private/Microsoft/MicrosoftRunnableThread.h
-            Private/Windows/WindowsRunnableThread.h # just an umbrella for MicrosoftRunnableThread.h as in Unreal
+            Private/Windows/WindowsRunnableThread.h # just includes MicrosoftRunnableThread.h as in Unreal
             Private/Windows/WindowsRunnableThread.cpp
-            
-            Public/Windows/PlatformAffinity.h # Not really used, added just to outline Unreal way
-            
             Private/Windows/WindowsEvent.h
             Public/Windows/WindowsPlatformProcess.h
             Private/Windows/WindowsPlatformProcess.cpp
