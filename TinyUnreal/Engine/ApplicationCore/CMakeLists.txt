@@ -46,7 +46,7 @@ target_sources(
 # In DLL builds, these are done per-module, otherwise we just need one in the application
 if(BUILD_SHARED_LIBS)
     target_sources(
-            Core
+            ApplicationCore
             PRIVATE
             Private/Generated/PerModuleInline.gen.cpp) # Overrides the global new/delete operators
 endif()

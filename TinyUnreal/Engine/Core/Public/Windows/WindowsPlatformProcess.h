@@ -18,3 +18,5 @@ struct FWindowsPlatformProcess :
 	// UE_DEPRECATED(5.0, "Please use GetSynchEventFromPool to create a new event, and ReturnSynchEventToPool to release the event.")
 	static MODULE_API FEvent* CreateSynchEvent(bool bIsManualReset = false);
 };
+
+typedef FWindowsPlatformProcess FPlatformProcess;

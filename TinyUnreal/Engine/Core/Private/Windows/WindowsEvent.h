@@ -8,6 +8,7 @@
 class FEventWin final
 	: public FEvent
 {
+public:
 	/** Default constructor. */
 	FEventWin()
 		: Event(nullptr)
@@ -25,7 +26,7 @@ class FEventWin final
 
 	// FEvent interface
 
-	bool Create(const bool bIsManualReset = false) override
+	bool Create(const bool bIsManualReset /*= false*/) override
 	{
 		// Create the event and default it to non-signaled
 		Event = CreateEvent(nullptr, bIsManualReset, 0, nullptr);
@@ -41,7 +42,7 @@ class FEventWin final
 
 	void Trigger() override;
 	void Reset() override;
-	bool Wait(uint32_t WaitTime, const bool bIgnoreThreadIdleStats = false) override;
+	bool Wait(uint32_t WaitTime, /*const*/ bool bIgnoreThreadIdleStats/* = false*/) override;
 	
 private:
 	/** Holds the handle to the event. */

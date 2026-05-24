@@ -27,7 +27,7 @@ public:
 	 * @return true if the event was created, false otherwise.
 	 */
 	// UE_DEPRECATED(5.0, "Direct creation of FEvent is discouraged for performance reasons. Please use FPlatformProcess::GetSynchEventFromPool/ReturnSynchEventToPool.")
-	virtual bool Create(bool bIsManualReset = false) = 0;
+	virtual bool Create(bool bIsManualReset /*= false*/) = 0;
 
 	/**
 	 * Whether the signaled state of this event needs to be reset manually.
@@ -60,7 +60,7 @@ public:
 	 * @param bIgnoreThreadIdleStats If true, ignores ThreadIdleStats
 	 * @return true if the event was triggered, false if the wait timed out.
 	 */
-	virtual bool Wait(uint32_t WaitTime, const bool bIgnoreThreadIdleStats = false) = 0;
+	virtual bool Wait(uint32_t WaitTime, /*const*/ bool bIgnoreThreadIdleStats /*= false*/) = 0;
 
 	/**
 	 * Waits an infinite amount of time for the event to be triggered.
@@ -69,7 +69,7 @@ public:
 	 */
 	bool Wait()
 	{
-		return Wait(std::numeric_limits<uint32_t>::max());
+		return Wait(std::numeric_limits<uint32_t>::max(), /*bIgnoreThreadIdleStats*/ false);
 	}
 
 	/** Default constructor. */
@@ -79,8 +79,7 @@ public:
 	{}
 
 	/** Virtual destructor. */
-	virtual ~FEvent() 
-	{}
+	virtual ~FEvent() = default;
 
 	// DO NOT MODIFY THESE
 
