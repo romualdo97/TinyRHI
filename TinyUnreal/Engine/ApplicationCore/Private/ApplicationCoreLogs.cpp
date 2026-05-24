@@ -1,3 +1,3 @@
 ﻿#include "ApplicationCoreLogs.h"
 
-FLogCategoryId LogApplicationCore = FLogger::GetCategory(FUtf8String{ "ApplicationCore"});
+FLogCategoryId LogApplicationCore = FLogger::GetCategory(FUtf8String{ "LogApplicationCore"});

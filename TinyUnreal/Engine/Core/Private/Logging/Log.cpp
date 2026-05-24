@@ -51,7 +51,7 @@ std::unordered_map<FLogCategoryId, FLogCategory> FLogger::LogCategories;
 
 void FLogger::Initialize()
 {
-    FParse::Value(FCommandLine::Get(), FUtf8String{"-Log"}, bIsEnabled);
+    bIsEnabled = FParse::Value(FCommandLine::Get(), FUtf8String{"-Log"});
 
     FUtf8String LogCmds;
     FParse::Value(FCommandLine::Get(), FUtf8String{"-LogCmds"}, LogCmds);

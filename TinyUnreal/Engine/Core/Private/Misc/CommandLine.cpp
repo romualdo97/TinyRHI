@@ -1,8 +1,9 @@
 ﻿#include "Misc/CommandLine.h"
 
+bool FCommandLine::bIsInitialized{false};
 FUtf8String FCommandLine::CmdLine{""};
 
-void FCommandLine::InitializeFromMain(int32_t ArgCount, char** Args)
+void FCommandLine::InitializeFromWin32Main(const int32_t ArgCount, char** Args)
 {
     // Start from index1 to remove the exe name
     std::string CommandLine;
@@ -18,7 +19,12 @@ void FCommandLine::InitializeFromMain(int32_t ArgCount, char** Args)
 
 void FCommandLine::Set(const FUtf8String& InCmdLine)
 {
-    CmdLine = InCmdLine;
+	CmdLine = InCmdLine;
+	bIsInitialized = true;
+}
+bool FCommandLine::IsInitialized()
+{
+	return bIsInitialized;
 }
 
 const FUtf8String& FCommandLine::Get()

@@ -43,6 +43,14 @@ target_sources(
         Public/HAL/PlatformApplicationMisc.h
 )
 
+# In DLL builds, these are done per-module, otherwise we just need one in the application
+if(BUILD_SHARED_LIBS)
+    target_sources(
+            Core
+            PRIVATE
+            Private/Generated/PerModuleInline.gen.cpp) # Overrides the global new/delete operators
+endif()
+
 if(BUILD_WINDOWS)
     target_sources(
         ApplicationCore

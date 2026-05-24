@@ -2,20 +2,19 @@
 #include "Misc/Parse.h"
 #include "Utf8String.h"
 
-bool FParse::Value(const FUtf8String& Cmd, const FUtf8String& Match, bool& OutValue)
+bool FParse::Value(const FUtf8String& Cmd, const FUtf8String& Match)
 {
     const std::string& CmdString = Cmd.GetString();
     const std::string& MatchString = Match.GetString();
-    std::size_t Found = CmdString.find(MatchString);
-    OutValue = Found != std::string::npos;
-    return OutValue;
+    const std::size_t Found = CmdString.find(MatchString);
+    return Found != std::string::npos;
 }
 
 bool FParse::Value(const FUtf8String& Cmd, const FUtf8String& Match, FUtf8String& OutValue)
 {
     const std::string& CmdString = Cmd.GetString();
     const std::string& MatchString = Match.GetString();
-    std::size_t Found = CmdString.find(MatchString);
+    const std::size_t Found = CmdString.find(MatchString);
     if (Found == std::string::npos)
     {
         return false;

@@ -53,13 +53,12 @@ int main(int32_t ArgCount, char** Args)
 	 // Command line
 	 {
 	     // -HelloWorld -Another=Example -Why=\"Not this\"
-	     FCommandLine::InitializeFromMain(ArgCount, Args);
+	     FCommandLine::InitializeFromWin32Main(ArgCount, Args);
 
-	     bool bHasHelloWorld = false;
-	     FParse::Value(FCommandLine::Get(), FUtf8String{"-HelloWorld"}, bHasHelloWorld);
+	 	 bool bHasHelloWorld = FParse::Value(FCommandLine::Get(), FUtf8String{"-HelloWorld"});
 
 	     FUtf8String Another{""};
-	     FParse::Value(FCommandLine::Get(), FUtf8String{"-Another"}, Another);
+	     FParse::Value(FCommandLine::Get(), FUtf8String{"-Another"});
 
 	     FUtf8String Why{""};
 	     FParse::Value(FCommandLine::Get(), FUtf8String{"-Why"}, Why);
