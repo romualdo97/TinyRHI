@@ -84,17 +84,17 @@ public:
 	// DO NOT MODIFY THESE
 
 	/** Advances stats associated with this event. Used to monitor wait->trigger history. */
-	void AdvanceStats();
+	void AdvanceStats(); // romu: these are for instrumentation tooling, ignoring
 	
 protected:
 	/** Sends to the stats a special messages which encodes a wait for the event. */
-	void WaitForStats();
+	void WaitForStats(); // romu: these are for instrumentation tooling, ignoring
 
 	/** Send to the stats a special message which encodes a trigger for the event. */
-	void TriggerForStats();
+	void TriggerForStats(); // romu: these are for instrumentation tooling, ignoring
 
 	/** Resets start cycles to 0. */
-	void ResetForStats();
+	void ResetForStats(); // romu: these are for instrumentation tooling, ignoring
 
 	/** Counter used to generate an unique id for the events. */
 	static std::atomic<uint32_t> EventUniqueId;

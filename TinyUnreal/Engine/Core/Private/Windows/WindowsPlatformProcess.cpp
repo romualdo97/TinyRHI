@@ -41,15 +41,21 @@ FEvent* FWindowsPlatformProcess::CreateSynchEvent(bool bIsManualReset)
 
 void FEventWin::Trigger()
 {
-	// TODO
+	// unreal: TriggerForStats();
+	assert(Event);
+	SetEvent(Event);
 }
 
 void FEventWin::Reset()
 {
-	// TODO
+	// unreal: ResetForStats(); 
+	assert(Event);
+	ResetEvent(Event);
 }
 
-bool FEventWin::Wait(uint32_t WaitTime, /*const*/ bool bIgnoreThreadIdleStats/* = false*/)
+bool FEventWin::Wait(const uint32_t WaitTime, /*const*/ bool bIgnoreThreadIdleStats/* = false*/)
 {
-	return false;
+	// unreal: WaitForStats();
+	assert(Event);
+	return WaitForSingleObject(Event, WaitTime) == WAIT_OBJECT_0;
 }
