@@ -52,6 +52,8 @@ target_sources(
         Public/Misc/CommandLine.h
         Private/Misc/CommandLine.cpp
 
+        Public/Misc/LazySingleton.h
+
         Public/Misc/Parse.h
         Private/Misc/Parse.cpp
 
