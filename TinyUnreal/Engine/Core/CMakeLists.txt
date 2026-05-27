@@ -92,6 +92,7 @@ target_sources(
         Public/Math/UnrealMathUtility.h
         
         # Threading
+        Public/Misc/SingleThreadEvent.h
         Public/GenericPlatform/GenericPlatformAffinity.h
         Public/GenericPlatform/GenericPlatformProcess.h
         Private/GenericPlatform/GenericPlatformProcess.cpp

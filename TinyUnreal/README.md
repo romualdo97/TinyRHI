@@ -35,3 +35,12 @@ Disables threading, the app will be single threaded, equivalent to `-nothreading
 ## -Threading
 Force platform to enable threading, useful if by default the active platform does not support threading,
 equivalent to `-threading` in Unreal.
+
+# Compile definitions per target
+
+## Core / TLazySingleton
+```
+DISABLE_LAZY_SINGLETON_DESTRUCTION
+```
+
+Won't auto destroy the singleton object when the concrete `TLazySingleton<T>` wrapper is destroyed

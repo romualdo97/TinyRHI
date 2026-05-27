@@ -24,7 +24,7 @@ public:
 	{ }
 
 	// FEvent interface
-	bool Create(bool bIsManualReset = false) override
+	bool Create(const bool bIsManualReset /*= false*/) override
 	{
 		bManualReset = bIsManualReset;
 		return true;
@@ -45,7 +45,7 @@ public:
 		bTriggered = false;
 	}
 	
-	bool Wait(uint32_t WaitTime, const bool bIgnoreThreadIdleStats = false) override
+	bool Wait(uint32_t WaitTime, const bool bIgnoreThreadIdleStats /*= false*/) override
 	{
 		// With only one thread it's assumed the event has been triggered
 		// before Wait is called, otherwise it would end up waiting forever or always fail.
