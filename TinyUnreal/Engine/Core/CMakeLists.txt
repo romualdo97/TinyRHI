@@ -94,6 +94,8 @@ target_sources(
         Public/Math/UnrealMathUtility.h
         
         # Threading
+        Public/Containers/LockFreeList.h
+        Private/Containers/LockFreeList.cpp
         Public/Misc/SingleThreadEvent.h
         Public/GenericPlatform/GenericPlatformAffinity.h
         Public/GenericPlatform/GenericPlatformProcess.h
