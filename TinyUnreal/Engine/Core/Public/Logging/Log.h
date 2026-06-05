@@ -53,7 +53,7 @@ private:
         const char* CategoryName = FLogger::GetCategoryName(CategoryId);    									\
         auto Output = Verbosity == ELogVerbosity::Error || Verbosity == ELogVerbosity::Fatal ? stderr : stdout; \
         fprintf(Output, "[");                                               									\
-        fprintf(Output, CategoryName);                                      									\
+        fprintf(Output, "%s", CategoryName);                                      									\
         fprintf(Output, "] ");                                              									\
         fprintf(Output, Format, ##__VA_ARGS__);                             									\
         fprintf(Output, "\n");                                              									\

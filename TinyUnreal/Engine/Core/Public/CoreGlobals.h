@@ -1,5 +1,6 @@
 ﻿
 #pragma once
+#include "Platform.h"
 
-bool IsEngineExitRequested();
-void RequestEngineExit();
+MODULE_API bool IsEngineExitRequested();
+MODULE_API void RequestEngineExit();
