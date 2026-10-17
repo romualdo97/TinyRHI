@@ -26,7 +26,7 @@ struct FWindowsPlatformAtomics
 		// the function fails. On a 32-bit system, the parameters are 32 bits and must be aligned on 32-bit boundaries.
 		if (!IsAligned(Dest, sizeof(void*)))
 		{
-			assert(false && "Failed InterlockedExchangePtr");
+			assert(false && "InterlockedExchangePtr: Dest pointer is not aligned");
 			// Commented as this might get inlined by other modules (like test) and in that case we would need to export LogWindows  
 			// TINY_LOG(LogWindows, ELogVerbosity::Fatal, "Failed InterlockedExchangePtr, Dest[%p] pointer is not aligned to %llu", Dest, sizeof(void*))
 		}
@@ -51,7 +51,9 @@ struct FWindowsPlatformAtomics
 		// the function fails. On a 32-bit system, the parameters are 32 bits and must be aligned on 32-bit boundaries.
 		if (!IsAligned(Dest, sizeof(void*)))
 		{
-			TINY_LOG(LogWindows, ELogVerbosity::Fatal, "Failed InterlockedCompareExchangePointer, Dest[%p] pointer is not aligned to %llu", Dest, sizeof(void*))
+			assert(false && "InterlockedCompareExchangePtr: Dest pointer is not aligned");
+			// Commented as this might get inlined by other modules (like test) and in that case we would need to export LogWindows  
+			//TINY_LOG(LogWindows, ELogVerbosity::Fatal, "Failed InterlockedCompareExchangePointer, Dest[%p] pointer is not aligned to %llu", Dest, sizeof(void*))
 		}
 
 		return ::_InterlockedCompareExchangePointer(Dest, Exchange, Comperand);

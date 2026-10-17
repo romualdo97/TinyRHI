@@ -46,6 +46,7 @@ void FGenericPlatformProcess::ReturnSynchEventToPool(FEvent* Event)
 		ELogVerbosity::Fatal,
 		"FGenericPlatformProcess::ReturnSynchEventToPool not implemented on this platform");
 }
+
 bool FGenericPlatformProcess::SupportsMultithreading()
 {
 	if (!FCommandLine::IsInitialized())

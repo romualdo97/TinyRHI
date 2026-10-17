@@ -1,4 +1,4 @@
-#include "Windows/WindowsPlatformProcess.h"
+#include "HAL/PlatformProcess.h"
 
 #include "Misc/SingleThreadEvent.h"
 #include "WindowsEvent.h"
@@ -33,6 +33,21 @@ FEvent* FWindowsPlatformProcess::CreateSynchEvent(bool bIsManualReset)
 	}
 
 	return Event;
+}
+
+void FWindowsPlatformProcess::SleepNoStats(float Seconds)
+{
+	auto Milliseconds = static_cast<uint32_t>(Seconds * 1000.0);
+	if (Milliseconds == 0)
+	{
+		// Causes the calling thread to yield execution to another thread
+		// that is ready to run on the current processor. The operating system selects the next thread to be executed.
+		::SwitchToThread();
+	}
+	else
+	{
+		::Sleep(Milliseconds);
+	}
 }
 
 /*-----------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #if PLATFORM_WINDOWS
 #include <memory>
+#include <cstdint>
 #include <windows.h>
 #include "GenericPlatform/GenericWindow.h"
 
@@ -55,7 +56,7 @@ private:
     HWND HWnd;
 
     /** Store the window region size for querying whether a point lies within the window. */
-    int32_t RegionWidth;
-    int32_t RegionHeight;
+    uint32_t RegionWidth;
+    uint32_t RegionHeight;
 };
 #endif // PLATFORM_WINDOWS

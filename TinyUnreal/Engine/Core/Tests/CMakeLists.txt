@@ -2,6 +2,7 @@
     # https://google.github.io/googletest/quickstart-cmake.html
     add_executable(
         CoreTests
+        Containers/LockFreeListTest.cpp
         HAL/MallocBinned2Tests.cpp
         HAL/PlatformAtomicsTests.cpp
         HAL/RunnableThreadTests.cpp

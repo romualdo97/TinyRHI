@@ -1,6 +1,7 @@
 ﻿#pragma once
 #if PLATFORM_WINDOWS
 #include <windows.h>
+#include <cstdint>
 #include "GenericPlatform/GenericApplication.h"
 #include "Platform.h"
 
