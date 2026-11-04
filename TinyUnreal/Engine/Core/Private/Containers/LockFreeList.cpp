@@ -22,3 +22,16 @@ void LockFreeFreeLinks(size_t AllocSize, void* Ptr)
 {
 	FMemory::Free(Ptr);
 }
+
+FLockFreeLinkPolicy::TLinkPtr FLockFreeLinkPolicy::AllocLockFreeLink()
+{
+	// TODO: Implement
+	return 0;
+}
+
+void FLockFreeLinkPolicy::FreeLockFreeLink(uint32_t Item)
+{
+	// TODO: Implement
+}
+
+FLockFreeLinkPolicy::TLinkAllocator FLockFreeLinkPolicy::LinkAllocator;
