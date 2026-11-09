@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cassert>
+#include <functional>
 #include "HAL/PlatformAtomics.h"
 
 /**
@@ -16,6 +17,11 @@
  * calculated based on the number of bits above.
  */
 #define MAX_LOCK_FREE_LINKS (1 << 26)
+
+/**
+ * The remaining bits that are not used to identify a specific node allocated from the ItemBlockAllocator
+ */
+#define MAX_TagBitsValue (uint64(1) << (64 - MAX_LOCK_FREE_LINKS_AS_BITS))
 
 /**
  * Should be handled via CMake, but leaving here for quick prototyping
@@ -80,7 +86,9 @@ public:
 	 */
 	TLockFreeAllocOnceIndexedAllocator()
 	{
-		//++NextIndex; // skip the null ptr (Sequentially-consistent increment) romu revisit
+		// romu revisit: update this to be able to use the index 0, check how viable is to update
+		// FLockFreeLinkPolicy::IndexToLink to do something like IndexAllocator.GetItem(Ptr - 1)
+		++NextIndex; // Skip the null ptr (Sequentially-consistent increment)
 		for (unsigned int Index = 0; Index < MaxBlocks; ++Index)
 		{
 			Pages[Index] = nullptr;
@@ -113,11 +121,10 @@ public:
 	 */
 	[[nodiscard]] /*FORCEINLINE*/ T* GetItem(uint32_t Index)
 	{
-		// romu revisit
-		// if (!Index)
-		// {
-		// 	return nullptr;
-		// }
+		if (!Index)
+		{
+			return nullptr;
+		}
 
 		uint32_t BlockIndex = Index / ItemsPerPage;
 		uint32_t SubIndex = Index % ItemsPerPage;
@@ -141,7 +148,7 @@ private:
 		uint32_t BlockIndex = Index / ItemsPerPage;
 		uint32_t SubIndex = Index % ItemsPerPage;
 		assert(
-			// Index && // romu revisit
+			Index &&
 			Index < NextIndex &&
 			Index < MaxTotalItems &&
 			BlockIndex < MaxBlocks &&
@@ -185,13 +192,22 @@ private:
  */
 struct alignas(8) FIndexedPointer
 {
-	// no constructor, intentionally. We need to keep the ABA double counter in tact
+	//
+	/**
+	 * Zeroes the bitfield AbaCounterBits | StateBits | IndexToItemInItemBlockAllocator
+	 * Unreal says: no constructor, intentionally. We need to keep the ABA double counter in tact
+	 */
 	void Init()
 	{
 		static_assert(((MAX_LOCK_FREE_LINKS - 1) & MAX_LOCK_FREE_LINKS) == 0, "MAX_LOCK_FREE_LINKS must be a power of two");
 		Ptrs.store(0, std::memory_order::relaxed);
 	}
 
+	/**
+	 * Sets the index to an item allocated from the ItemBlockAllocator + the ABA counter + State bits
+	 * @param Ptr The index of an item allocated from the ItemBlockAllocator
+	 * @param CounterAndState The ABA counter + State
+	 */
 	void SetAll(uint32_t Ptr, uint64_t CounterAndState)
 	{
 		assert(
@@ -447,4 +463,214 @@ struct FLockFreeLinkPolicy
 	MODULE_API static TLinkAllocator LinkAllocator;
 };
 
+/**
+ * Lock-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop
+ * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
+ * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
+ * for example if the state bits is 1 or 0 (which can be represented in one bit), then this value should be 2, to make sure that the state is not corrupted
+ */
+template<int TPaddingForCacheContention, uint64_t TABAInc = 1>
+class FLockFreePointerListLIFORoot
+{
+	// UE_NONCOPYABLE(FLockFreePointerListLIFORoot) TODO: romu
+
+	typedef FLockFreeLinkPolicy::TDoublePtr TDoublePtr;
+	typedef FLockFreeLinkPolicy::TLink TLink;
+	typedef FLockFreeLinkPolicy::TLinkPtr TLinkPtr;
+
+public:
+	/**
+	 * Create a new lock-free stack
+	 */
+	[[nodiscard]] inline FLockFreePointerListLIFORoot()
+	{
+		// We want to make sure we have quite a lot of extra counter values to avoid the ABA problem. This could probably be relaxed, but eventually it will be dangerous.
+		// The question is "how many queue operations can a thread starve for".
+		static_assert(MAX_TagBitsValue / TABAInc >= (1 << 23), "risk of ABA problem");
+		static_assert((TABAInc & (TABAInc - 1)) == 0, "must be power of two");
+		Reset();
+	}
+
+	/**
+	 * Clears the head of the stack
+	 */
+	void Reset()
+	{
+		Head.Init();
+	}
+
+	/**
+	 * Push a new item into the stack
+	 * @param Item A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+	 */
+	void Push(TLinkPtr Item)
+	{
+		while (true)
+		{
+			TDoublePtr LocalHead;
+			LocalHead.AtomicRead(Head);
+
+			TDoublePtr NewHead;
+			NewHead.AdvanceCounterAndState(LocalHead, TABAInc);
+			NewHead.SetPtr(Item);
+
+			// Make OldHead the new Head.Next
+			FLockFreeLinkPolicy::DerefLink(Item)->SingleNext.store(LocalHead.GetPtr(), std::memory_order_relaxed);
+
+			// Linearization point
+			if (Head.InterlockedCompareExchange(NewHead, LocalHead))
+			{
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Pops the top item of the stack
+	 * @return A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+	 */
+	TLinkPtr Pop()
+	{
+		TLinkPtr Item;
+		while (true)
+		{
+			// Is Empty?
+			TDoublePtr LocalHead;
+			LocalHead.AtomicRead(Head);
+			Item = LocalHead.GetPtr();
+			if (!Item)
+			{
+				break;
+			}
+
+			// Make Head.Next the new Head
+			TDoublePtr NewHead;
+			NewHead.AdvanceCounterAndState(LocalHead, TABAInc);
+			TLink* ItemP = FLockFreeLinkPolicy::DerefLink(Item);
+			NewHead.SetPtr(ItemP->SingleNext.load(std::memory_order_relaxed));
+
+			// Linearization point
+			if (Head.InterlockedCompareExchange(NewHead, LocalHead))
+			{
+				ItemP->SingleNext.store(0, std::memory_order_relaxed);
+				break;
+			}
+		}
+		return Item;
+	}
+
+	/**
+	 * Removes all items from the stack and returns the node at top of the stack
+	 * @return A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+	 */
+	TLinkPtr PopAll()
+	{
+		TLinkPtr Item;
+		while (true)
+		{
+			TDoublePtr LocalHead;
+			LocalHead.AtomicRead(Head);
+			Item = LocalHead.GetPtr();
+			if (!Item)
+			{
+				break;
+			}
+
+			TDoublePtr NewHead;
+			NewHead.AdvanceCounterAndState(LocalHead, TABAInc);
+			NewHead.SetPtr(0);
+			if (Head.InterlockedCompareExchange(NewHead, LocalHead)) // Linearization point
+			{
+				break;
+			}
+		}
+		return Item;
+	}
+
+	/**
+	 * Conditionally push an item into the stack
+	 * @param AllocateIfOkToPush Function that receives the state value of the Head of the stack and returns a "raw-index" on success or 0 on "failure"
+	 * @return True if succeed, false otherwise
+	 */
+	bool PushIf(const std::function<TLinkPtr(uint64_t)>& AllocateIfOkToPush)
+	{
+		static_assert(TABAInc > 1, "Method should not be used for lists without state");
+		while (true)
+		{
+			TDoublePtr LocalHead;
+			LocalHead.AtomicRead(Head);
+			uint64_t LocalState = LocalHead.GetState<TABAInc>();
+			TLinkPtr Item = AllocateIfOkToPush(LocalState);
+			if (!Item)
+			{
+				return false;
+			}
+
+			TDoublePtr NewHead;
+			NewHead.AdvanceCounterAndState(LocalHead, TABAInc);
+			FLockFreeLinkPolicy::DerefLink(Item)->SingleNext.store(LocalHead.GetPtr(), std::memory_order_relaxed);
+			NewHead.SetPtr(Item);
+
+			if (Head.InterlockedCompareExchange(NewHead, LocalHead))
+			{
+				break;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Changes the state of the node at top of the stack
+	 * @param StateChange A function that receives the state of the current head and returns the expected new state
+	 * @return A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+	 */
+	TLinkPtr PopAllAndChangeState(const std::function<uint64_t(uint64_t)>& StateChange)
+	{
+		static_assert(TABAInc > 1, "Method should not be used for lists without state");
+		TLinkPtr Item = 0;
+		while (true)
+		{
+			TDoublePtr LocalHead;
+			LocalHead.AtomicRead(Head);
+			Item = LocalHead.GetPtr();
+
+			TDoublePtr NewHead;
+			NewHead.AdvanceCounterAndState(LocalHead, TABAInc);
+			NewHead.SetState<TABAInc>(StateChange(LocalHead.GetState<TABAInc>()));
+			NewHead.SetPtr(0);
+
+			if (Head.InterlockedCompareExchange(NewHead, LocalHead))
+			{
+				break;
+			}
+		}
+		return Item;
+	}
+
+	/**
+	 * Check if this stack is empty or not
+	 * @return True if nothing is in the stack, false otherwise
+	 */
+	[[nodiscard]] bool IsEmpty() const
+	{
+		return !Head.GetPtr();
+	}
+
+	/**
+	 * The state of the item at		top of the stack
+	 * @return The state value extracted from the bit field
+	 */
+	[[nodiscard]] uint64_t GetState() const
+	{
+		TDoublePtr LocalHead;
+		LocalHead.AtomicRead(Head);
+		return LocalHead.GetState<TABAInc>();
+	}
+
+private:
+	/**
+	 * The head of the linked list
+	 */
+	alignas(TPaddingForCacheContention) TDoublePtr Head;
+};
 
