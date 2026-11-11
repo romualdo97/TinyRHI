@@ -21,7 +21,7 @@
 /**
  * The remaining bits that are not used to identify a specific node allocated from the ItemBlockAllocator
  */
-#define MAX_TagBitsValue (uint64(1) << (64 - MAX_LOCK_FREE_LINKS_AS_BITS))
+#define MAX_TagBitsValue (uint64_t(1) << (64 - MAX_LOCK_FREE_LINKS_AS_BITS))
 
 /**
  * Should be handled via CMake, but leaving here for quick prototyping
