@@ -116,7 +116,7 @@ public:
 	
 	/**
 	 * Gets an item that was previously allocated by this allocator
-	 * @param Index The pointer/idex to an item allocated by this allocator
+	 * @param Index The pointer/index to an item allocated by this allocator
 	 * @return The fetched Item
 	 */
 	[[nodiscard]] /*FORCEINLINE*/ T* GetItem(uint32_t Index)
@@ -253,7 +253,7 @@ struct alignas(8) FIndexedPointer
 	 * Sets the index bit fields representing an item allocated from the ItemBlockAllocator
 	 * @param To The new index representing an allocated item from the ItemBlockAllocator
 	 */
-	void SetPtr(uint32_t To)
+	void  SetPtr(uint32_t To)
 	{
 		SetAll(To, GetCounterAndState());
 	}
@@ -464,7 +464,8 @@ struct FLockFreeLinkPolicy
 };
 
 /**
- * Lock-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop
+ * Lock-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop.
+ * Note: this object doesn't allocates nodes internally, allocation must be managed by a wrapper like `FLockFreeLinkAllocator_TLSCache`
  * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
  * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
  * for example if the state bits is 1 or 0 (which can be represented in one bit), then this value should be 2, to make sure that the state is not corrupted
@@ -674,3 +675,132 @@ private:
 	alignas(TPaddingForCacheContention) TDoublePtr Head;
 };
 
+/**
+ * Lock-free stack, internally this object allocates nodes which are containers of a pointer to a `Payload`, the `Payload` is instanced externally, Allocation of the aforementioned node is done
+ * via `FLockFreeLinkAllocator_TLSCache`, which is used by `FLockFreeLinkPolicy::AllocLockFreeLink();`
+ * @tparam T The type of the payload
+ * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
+ * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
+ * for example if the state bits is 1 or 0 (which can be represented in one bit), then this value should be 2, to make sure that the state is not corrupted
+ */
+template<class T, int TPaddingForCacheContention, uint64_t TABAInc = 1>
+class FLockFreePointerListLIFOBase
+{
+	// UE_NONCOPYABLE(FLockFreePointerListLIFOBase) TODO: romu
+
+	typedef FLockFreeLinkPolicy::TDoublePtr TDoublePtr;
+	typedef FLockFreeLinkPolicy::TLink TLink;
+	typedef FLockFreeLinkPolicy::TLinkPtr TLinkPtr;
+
+public:
+	[[nodiscard]] FLockFreePointerListLIFOBase() = default;
+
+	void Reset()
+	{
+		while (Pop()) {};
+		RootList.Reset();
+	}
+
+	void Push(T* InPayload)
+	{
+		TLinkPtr ItemP = FLockFreeLinkPolicy::AllocLockFreeLink(); // Get a `Link` container for the incoming `pointer-to-payload`
+		FLockFreeLinkPolicy::DerefLink(ItemP)->Payload.store(InPayload);
+		RootList.Push(ItemP);
+	}
+
+	[[nodiscard]] T* Pop()
+	{
+		const TLinkPtr ItemP = RootList.Pop();
+		T* Result = nullptr;
+		if (ItemP)
+		{
+			Result = static_cast<T*>(FLockFreeLinkPolicy::DerefLink(ItemP)->Payload.load(std::memory_order_relaxed));
+			FLockFreeLinkPolicy::FreeLockFreeLink(ItemP); // Free the `Link` container for the removed `pointer-to-payload`
+		}
+		return Result;
+	}
+
+	bool PushIf(T* InPayload, std::function<bool(uint64_t)> OkToPush)
+	{
+		TLinkPtr Item = 0;
+
+		auto AllocateIfOkToPush = [&OkToPush, InPayload, &Item](uint64_t State) -> TLinkPtr
+		{
+			if (OkToPush(State))
+			{
+				if (!Item)
+				{
+					Item = FLockFreeLinkPolicy::AllocLockFreeLink();
+					FLockFreeLinkPolicy::DerefLink(Item)->Payload.store(InPayload, std::memory_order_relaxed);
+				}
+				return Item;
+			}
+			return 0;
+		};
+		if (!RootList.PushIf(AllocateIfOkToPush))
+		{
+			if (Item)
+			{
+				// We allocated the link, but it turned out that the list was closed
+				FLockFreeLinkPolicy::FreeLockFreeLink(Item);
+			}
+			return false;
+		}
+		return true;
+	}
+
+	template <typename ContainerType>
+	void PopAll(ContainerType& OutContainer)
+	{
+		TLinkPtr Links = RootList.PopAll();
+		while (Links)
+		{
+			const TLink* LinksP = FLockFreeLinkPolicy::DerefLink(Links);
+			OutContainer.Add(static_cast<T*>(LinksP->Payload.load(std::memory_order_relaxed)));
+			const TLinkPtr DeletedLink = Links;
+			Links = LinksP->SingleNext.load(std::memory_order_relaxed);
+			FLockFreeLinkPolicy::FreeLockFreeLink(DeletedLink);
+		}
+	}
+
+	template <typename FunctorType>
+	void PopAllAndApply(FunctorType InFunctor)
+	{
+		TLinkPtr Links = RootList.PopAll();
+		while (Links)
+		{
+			const TLink* LinksP = FLockFreeLinkPolicy::DerefLink(Links);
+			InFunctor(static_cast<T*>(LinksP->Payload.load(std::memory_order_relaxed)));
+			const TLinkPtr DeletedLink = Links;
+			Links = LinksP->SingleNext.load(std::memory_order_relaxed);
+			FLockFreeLinkPolicy::FreeLockFreeLink(DeletedLink);
+		}
+	}
+
+	template <typename ContainerType>
+	void PopAllAndChangeState(ContainerType& OutContainer, std::function<uint64_t(uint64_t)> StateChange)
+	{
+		TLinkPtr Links = RootList.PopAllAndChangeState(StateChange);
+		while (Links)
+		{
+			const TLink* LinksP = FLockFreeLinkPolicy::DerefLink(Links);
+			OutContainer.Add(static_cast<T*>(LinksP->Payload.load(std::memory_order_relaxed)));
+			const TLinkPtr DeletedLink = Links;
+			Links = LinksP->SingleNext.load(std::memory_order_relaxed);
+			FLockFreeLinkPolicy::FreeLockFreeLink(DeletedLink);
+		}
+	}
+
+	[[nodiscard]] /*UE_FORCEINLINE_HINT*/ bool IsEmpty() const
+	{
+		return RootList.IsEmpty();
+	}
+
+	[[nodiscard]] /*UE_FORCEINLINE_HINT*/ uint64_t GetState() const
+	{
+		return RootList.GetState();
+	}
+
+private:
+	FLockFreePointerListLIFORoot<TPaddingForCacheContention, TABAInc> RootList;
+};
