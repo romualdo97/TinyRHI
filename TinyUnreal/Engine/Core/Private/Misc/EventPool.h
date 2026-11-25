@@ -2,6 +2,7 @@
 
 #include "Containers/LockFreeList.h"
 #include "HAL/Event.h"
+#include "HAL/PlatformProcess.h"
 
 #ifndef USE_EVENT_POOLING
 	#define USE_EVENT_POOLING 1
@@ -61,12 +62,106 @@ public:
  * state reset automatically or manually. The PoolType template parameter specifies
  * which type of events the pool managers.
  *
- * @param PoolType Specifies the type of pool.
+ * @tparam PoolType Specifies the type of pool.
  * @see FEvent
  */
 template<EEventMode PoolType>
 class TEventPool
 {
+public:
+#if USE_EVENT_POOLING
+	~TEventPool()
+	{
+		EmptyPool();
+	}
+#endif
+
+	/**
+	 * Gets an event from the pool or creates one if necessary.
+	 *
+	 * @return The event.
+	 * @see ReturnToPool
+	 */
+	FEvent* GetEventFromPool()
+	{
+		return new FSafeRecyclableEvent(GetRawEvent());
+	}
+
+	/**
+	 * Returns an event to the pool.
+	 *
+	 * @param Event The event to return.
+	 * @see GetEventFromPool
+	 */
+	void ReturnToPool(FEvent* Event)
+	{
+		assert(Event);
+		assert(Event->IsManualReset() == (PoolType == EEventMode::ManualReset));
+
+		const FSafeRecyclableEvent* SafeEvent = static_cast<FSafeRecyclableEvent*>(Event);
+		FEvent* InnerEvent = SafeEvent->InnerEvent;
+
+		// Make sure the safe event can't be used anymore before returning the inner event to the pool
+		// This will help trap use-after-free of events that can end up triggering events while they're in the pool
+		// and causing issues for other pool users.
+		delete SafeEvent;
+		ReturnRawEvent(InnerEvent);
+	}
+
+	void EmptyPool()
+	{
+#if USE_EVENT_POOLING
+		while (const FEvent* Event = Pool.Pop())
+		{
+			delete Event;
+		}
+#endif
+	}
+
+	/**
+	* Gets a "raw" event (as opposite to `FSafeRecyclableEvent` handle returned by `GetEventFromPool`) from the pool or
+	* creates one if necessary.
+	* @see ReturnRaw
+	*/
+	FEvent* GetRawEvent()
+	{
+		FEvent* Event =
+#if USE_EVENT_POOLING
+			Pool.Pop();
+#else
+			nullptr;
+#endif
+
+		if (Event == nullptr)
+		{
+			// PRAGMA_DISABLE_DEPRECATION_WARNINGS
+			Event = FPlatformProcess::CreateSynchEvent(PoolType == EEventMode::ManualReset);
+			// PRAGMA_ENABLE_DEPRECATION_WARNINGS
+		}
+
+		assert(Event);
+
+		// Event->AdvanceStats();
+
+		return Event;
+	}
+
+	/**
+	 * Returns a "raw" event to the pool.
+	 * @see GetRaw
+	 */
+	void ReturnRawEvent(FEvent* Event)
+	{
+		assert(Event);
+
+#if USE_EVENT_POOLING
+		Event->Reset();
+		Pool.Push(Event);
+#else
+		delete Event;
+#endif
+	}
+
 private:
 #if USE_EVENT_POOLING
 	/** Holds the collection of recycled events. */
