@@ -2,6 +2,8 @@
 
 #include "CoreLogs.h"
 #include "Misc/CommandLine.h"
+#include "Misc/EventPool.h"
+#include "Misc/LazySingleton.h"
 #include "Misc/Parse.h"
 
 #ifndef DEFAULT_THREADING_SUPPORT
@@ -21,30 +23,32 @@ FEvent* FGenericPlatformProcess::CreateSynchEvent(bool bIsManualReset)
 
 FEvent* FGenericPlatformProcess::GetSynchEventFromPool(bool bIsManualReset)
 {
-	// TODO
-	TINY_LOG(
-		LogHAL,
-		ELogVerbosity::Fatal,
-		"FGenericPlatformProcess::GetSynchEventFromPool not implemented on this platform");
-	return nullptr;
+	return bIsManualReset ?
+		TLazySingleton<TEventPool<EEventMode::ManualReset>>::Get().GetEventFromPool() :
+		TLazySingleton<TEventPool<EEventMode::AutoReset>>::Get().GetEventFromPool();
 }
 
 void FGenericPlatformProcess::FlushPoolSyncEvents()
 {
-	// TODO
-	TINY_LOG(
-		LogHAL,
-		ELogVerbosity::Fatal,
-		"FGenericPlatformProcess::FlushPoolSyncEvents not implemented on this platform");
+	TLazySingleton<TEventPool<EEventMode::ManualReset>>::Get().EmptyPool();
+	TLazySingleton<TEventPool<EEventMode::AutoReset>>::Get().EmptyPool();
 }
 
 void FGenericPlatformProcess::ReturnSynchEventToPool(FEvent* Event)
 {
-	// TODO
-	TINY_LOG(
-		LogHAL,
-		ELogVerbosity::Fatal,
-		"FGenericPlatformProcess::ReturnSynchEventToPool not implemented on this platform");
+	if( !Event )
+	{
+		return;
+	}
+
+	if (Event->IsManualReset())
+	{
+		TLazySingleton<TEventPool<EEventMode::ManualReset>>::Get().ReturnToPool(Event);
+	}
+	else
+	{
+		TLazySingleton<TEventPool<EEventMode::AutoReset>>::Get().ReturnToPool(Event);
+	}
 }
 
 bool FGenericPlatformProcess::SupportsMultithreading()
