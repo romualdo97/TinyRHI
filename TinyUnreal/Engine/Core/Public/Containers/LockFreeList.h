@@ -355,7 +355,13 @@ private:
 };
 
 /**
- * TODO Stupid name: what is this?
+ * Will be referred as a "link", this object contains a `pointer-to-payload` so intuitively it's a "container of payload data",
+ * this object also holds "reference to the next item in a linked list", such reference has two flavors, which one is used, depends on the context where this class is being instanced,
+ * for example FIFO/Queues use `DoubleNext` while, LIFO/Stacks will use `SingleNext`.
+ * TL;DR A node in a linked list, the `ItemBlockAllocator` will create pages (blocks) of items of this type.
+ *
+ * SingleNext: it's a "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+ * DoubleNext: It's a "tagged-index" which composes the (1) "raw-index" to a node/item + (2): AbaCounter and (3): an "optional" State as:
  */
 struct FIndexedLockFreeLink
 {
@@ -464,7 +470,7 @@ struct FLockFreeLinkPolicy
 };
 
 /**
- * Lock-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop.
+ * Lock-free and allocation-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop.
  * Note: this object doesn't allocates nodes internally, allocation must be managed by a wrapper like `FLockFreeLinkAllocator_TLSCache`
  * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
  * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
@@ -501,7 +507,7 @@ public:
 	}
 
 	/**
-	 * Push a new item into the stack
+	 * Push a new item into the stack, this method doesn't fails spuriously
 	 * @param Item A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
 	 */
 	void Push(TLinkPtr Item)
@@ -527,7 +533,7 @@ public:
 	}
 
 	/**
-	 * Pops the top item of the stack
+	 * Pops the top item of the stack, this method doesn't fails spuriously, it returns either a node or null if the stack was already empty.
 	 * @return A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
 	 */
 	TLinkPtr Pop()
@@ -623,7 +629,7 @@ public:
 	/**
 	 * Changes the state of the node at top of the stack
 	 * @param StateChange A function that receives the state of the current head and returns the expected new state
-	 * @return A "raw-index" to a node/item that was allocated from the ItemBlockAllocator
+	 * @return A "raw-index" to a node/item that was allocated from the `ItemBlockAllocator`
 	 */
 	TLinkPtr PopAllAndChangeState(const std::function<uint64_t(uint64_t)>& StateChange)
 	{
@@ -658,7 +664,7 @@ public:
 	}
 
 	/**
-	 * The state of the item at		top of the stack
+	 * The state of the item at	top of the stack
 	 * @return The state value extracted from the bit field
 	 */
 	[[nodiscard]] uint64_t GetState() const
@@ -693,14 +699,24 @@ class FLockFreePointerListLIFOBase
 	typedef FLockFreeLinkPolicy::TLinkPtr TLinkPtr;
 
 public:
+	/**
+	 * Build the lock-free stack
+	 */
 	[[nodiscard]] FLockFreePointerListLIFOBase() = default;
 
+	/**
+	 * Pop elements from the stack until empty, this will make sure that respective node/links will be returned to the TLS cache.
+	 */
 	void Reset()
 	{
 		while (Pop()) {};
 		RootList.Reset();
 	}
 
+	/**
+	 * Internally allocates a new node/link to `contain` a new `pointer-to-payload`
+	 * @param InPayload Pointer to a payload
+	 */
 	void Push(T* InPayload)
 	{
 		TLinkPtr ItemP = FLockFreeLinkPolicy::AllocLockFreeLink(); // Get a `Link` container for the incoming `pointer-to-payload`
@@ -708,6 +724,10 @@ public:
 		RootList.Push(ItemP);
 	}
 
+	/**
+	 * Pops the top of the stack, internally it `frees` the respective node/link that was `containing` this payload
+	 * @return `pointer-to-payload` in the top of the stack
+	 */
 	[[nodiscard]] T* Pop()
 	{
 		const TLinkPtr ItemP = RootList.Pop();
@@ -720,6 +740,12 @@ public:
 		return Result;
 	}
 
+	/**
+	 * Conditionally pushes a new `pointer-to-payload` into the stack
+	 * @param InPayload The new `pointer-to-payload` that will be the top of the stack
+	 * @param OkToPush Predicate that receives the `state` value from the `state bits` and returns true if the push should succeed
+	 * @return True if the push succeeded, false otherwise
+	 */
 	bool PushIf(T* InPayload, std::function<bool(uint64_t)> OkToPush)
 	{
 		TLinkPtr Item = 0;
@@ -749,6 +775,11 @@ public:
 		return true;
 	}
 
+	/**
+	 * Pops all elements of the stack, and store them in a new container.
+	 * @tparam ContainerType The type of container where all `pointer-to-payload` will be stored
+	 * @param OutContainer Instance of the container that will store the `pointer-to-payloads`
+	 */
 	template <typename ContainerType>
 	void PopAll(ContainerType& OutContainer)
 	{
@@ -763,6 +794,11 @@ public:
 		}
 	}
 
+	/**
+	 * "Applies" a functor to all elements in this stack, before popping them out
+	 * @tparam FunctorType Functor type that receives a `pointer-to-payload`
+	 * @param InFunctor The functor that will receive a `pointer-to-payload`
+	 */
 	template <typename FunctorType>
 	void PopAllAndApply(FunctorType InFunctor)
 	{
@@ -777,6 +813,12 @@ public:
 		}
 	}
 
+	/**
+	 * "Applies" a  `NewState StateChange(OldState)` function, and pops all elements out
+	 * @tparam ContainerType The type of container where all `pointer-to-payload` will be stored
+	 * @param OutContainer Instance of the container that will store the `pointer-to-payloads`
+	 * @param StateChange A function that receives the state of the current head and returns the expected new state
+	 */
 	template <typename ContainerType>
 	void PopAllAndChangeState(ContainerType& OutContainer, std::function<uint64_t(uint64_t)> StateChange)
 	{
@@ -791,16 +833,27 @@ public:
 		}
 	}
 
+	/**
+	 * Check if this stack is empty
+	 * @return True if stack is empty, false otherwise
+	 */
 	[[nodiscard]] /*UE_FORCEINLINE_HINT*/ bool IsEmpty() const
 	{
 		return RootList.IsEmpty();
 	}
 
+	/**
+	 * Gets the state of the head of the stack
+	 * @return The state value extracted from the state bits
+	 */
 	[[nodiscard]] /*UE_FORCEINLINE_HINT*/ uint64_t GetState() const
 	{
 		return RootList.GetState();
 	}
 
 private:
+	/**
+	 * The linked-list used to implement this lock-free stack
+	 */
 	FLockFreePointerListLIFORoot<TPaddingForCacheContention, TABAInc> RootList;
 };
