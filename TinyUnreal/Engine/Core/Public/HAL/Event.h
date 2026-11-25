@@ -2,6 +2,8 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
+#include <memory>
+
 #include "Platform.h"
 
 /**
@@ -107,3 +109,64 @@ protected:
 };
 
 enum class EEventMode { AutoReset, ManualReset };
+
+/**
+ * RAII-style pooled `FEvent`
+ *
+ * non-copyable, non-movable
+ */
+class FEventRef final
+{
+public:
+	MODULE_API explicit FEventRef(EEventMode Mode = EEventMode::AutoReset);
+
+	MODULE_API ~FEventRef();
+
+	FEventRef(const FEventRef&) = delete;
+	FEventRef& operator=(const FEventRef&) = delete;
+	FEventRef(FEventRef&& Other) = delete;
+	FEventRef& operator=(FEventRef&& Other) = delete;
+
+	FEvent* operator->() const
+	{
+		return Event;
+	}
+
+	[[nodiscard]] FEvent* Get() const
+	{
+		return Event;
+	}
+
+private:
+	FEvent* Event;
+};
+
+/**
+ * RAII-style shared and pooled `FEvent`
+ */
+class FSharedEventRef final
+{
+public:
+	MODULE_API explicit FSharedEventRef(EEventMode Mode = EEventMode::AutoReset);
+
+	FEvent* operator->() const
+	{
+		return Ptr.get();
+	}
+
+	// Support intrusive TOptional state
+	// constexpr static bool bHasIntrusiveUnsetOptionalState = true;
+	// using IntrusiveUnsetOptionalStateType = FSharedEventRef;
+
+	// romu: This is used to allow ptr == (size_t)-1 if an instance of `FIntrusiveUnsetOptionalState` is passed
+	// explicit FSharedEventRef(FIntrusiveUnsetOptionalState Tag)
+	// 	: Ptr(Tag)
+	// {}
+	// bool operator==(FIntrusiveUnsetOptionalState Tag) const
+	// {
+	// 	return Ptr == Tag;
+	// }
+
+private:
+	std::shared_ptr<FEvent> Ptr;
+};

@@ -97,6 +97,7 @@ target_sources(
         Public/Containers/LockFreeList.h
         Private/Containers/LockFreeList.cpp
         Public/Misc/SingleThreadEvent.h
+        Private/Misc/EventPool.h
         Public/GenericPlatform/GenericPlatformAffinity.h
         Public/GenericPlatform/GenericPlatformProcess.h
         Private/GenericPlatform/GenericPlatformProcess.cpp

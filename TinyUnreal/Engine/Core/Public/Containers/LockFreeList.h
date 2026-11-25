@@ -472,7 +472,7 @@ struct FLockFreeLinkPolicy
 /**
  * Lock-free and allocation-free stack, it's not a treiber-stack because the ABA counter is incremented by push and pop operations, instead of only pop.
  * Note: this object doesn't allocates nodes internally, allocation must be managed by a wrapper like `FLockFreeLinkAllocator_TLSCache`
- * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
+ * @tparam TPaddingForCacheContention The alignment for the `Head` pointer, it is expected that each node/link also has respective padding for cache contention as well as the payload itself (if relevant)
  * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
  * for example if the state bits is 1 or 0 (which can be represented in one bit), then this value should be 2, to make sure that the state is not corrupted
  */
@@ -685,7 +685,7 @@ private:
  * Lock-free stack, internally this object allocates nodes which are containers of a pointer to a `Payload`, the `Payload` is instanced externally, Allocation of the aforementioned node is done
  * via `FLockFreeLinkAllocator_TLSCache`, which is used by `FLockFreeLinkPolicy::AllocLockFreeLink();`
  * @tparam T The type of the payload
- * @tparam TPaddingForCacheContention The alignment for the `Head` node, it is expected that each node also has respective padding for cache contention
+ * @tparam TPaddingForCacheContention The alignment for the `Head` pointer, it is expected that each node/link also has respective padding for cache contention as well as the payload itself
  * @tparam TABAInc Increment value for the ABA counter, this is used on push and pop operation, and should be selected carefully so it considers the state bit,
  * for example if the state bits is 1 or 0 (which can be represented in one bit), then this value should be 2, to make sure that the state is not corrupted
  */
@@ -856,4 +856,93 @@ private:
 	 * The linked-list used to implement this lock-free stack
 	 */
 	FLockFreePointerListLIFORoot<TPaddingForCacheContention, TABAInc> RootList;
+};
+
+/**
+ * Lock-free stack, with no "state bits", with statically parametrizable padding to avoid cache false-sharing,
+ * it just forwards calls to `FLockFreePointerListLIFOBase`, internally this object allocates nodes which are containers of a pointer to a `Payload`,
+ * the `Payload` is instanced externally, allocation of the aforementioned node is done
+ * via `FLockFreeLinkAllocator_TLSCache`, which is used by `FLockFreeLinkPolicy::AllocLockFreeLink();`
+ * @tparam T The type of the payload
+ * @tparam TPaddingForCacheContention The alignment for the `Head` pointer, it is expected that each node/link also has respective padding for cache contention as well as the payload itself
+ */
+template<class T, int TPaddingForCacheContention>
+class TLockFreePointerListLIFOPad : private FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>
+{
+public:
+
+	/**
+	 * Push an item onto the head of the list.
+	 * @param NewItem, the new item to push on the list, cannot be NULL.
+	 */
+	void Push(T *NewItem)
+	{
+		FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>::Push(NewItem);
+	}
+
+	/**
+	 * Pop an item from the list or return NULL if the list is empty.
+	 * @return The popped item, if any.
+	 */
+	[[nodiscard]] T* Pop()
+	{
+		return FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>::Pop();
+	}
+
+	/**
+	 * Pop all items from the list.
+	 * @param Output The array to hold the returned items. Must be empty.
+	 */
+	template <typename ContainerType>
+	void PopAll(ContainerType& Output)
+	{
+		FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>::PopAll(Output);
+	}
+
+	/**
+	 * Pop all items from the list and call a functor for each of them.
+	 */
+	template <typename FunctorType>
+	void PopAllAndApply(FunctorType InFunctor)
+	{
+		FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>::PopAllAndApply(InFunctor);
+	}
+
+	/**
+	 * Check if the list is empty.
+	 * @return true if the list is empty.
+	 * CAUTION: This methods safety depends on external assumptions. For example, if another thread could add to the list at any time, the return value is no better than a best guess.
+	 * As typically used, the list is not being access concurrently when this is called.
+	 */
+	[[nodiscard]] /*UE_FORCEINLINE_HINT*/ bool IsEmpty() const
+	{
+		return FLockFreePointerListLIFOBase<T, TPaddingForCacheContention>::IsEmpty();
+	}
+};
+
+/**
+ * Lock-free stack, with no "state bits", and no "configurable padding" for the head pointer of the stack,
+ * it just forwards calls to `FLockFreePointerListLIFOBase`, internally this object allocates nodes which are containers of a pointer to a `Payload`,
+ * the `Payload` is instanced externally, allocation of the aforementioned node is done
+ * via `FLockFreeLinkAllocator_TLSCache`, which is used by `FLockFreeLinkPolicy::AllocLockFreeLink();`
+ * @tparam T The type of the payload
+ */
+template<class T>
+class TLockFreePointerListLIFO : public TLockFreePointerListLIFOPad<T, 0>
+{
+
+};
+
+/**
+ * Lock-free stack, with no "state bits", with statically parametrizable padding to avoid cache false-sharing,
+ * it just forwards calls to `FLockFreePointerListLIFOBase`, internally this object allocates nodes which are containers of a pointer to a `Payload`,
+ * the `Payload` is instanced externally, allocation of the aforementioned node is done
+ * via `FLockFreeLinkAllocator_TLSCache`, which is used by `FLockFreeLinkPolicy::AllocLockFreeLink();`
+ * @tparam T The type of the payload
+ * @tparam TPaddingForCacheContention The alignment for the `Head` pointer, it is expected that each node/link also has respective padding for cache contention as well as the payload itself
+ */
+template<class T, int TPaddingForCacheContention>
+class TLockFreePointerListUnordered : public TLockFreePointerListLIFOPad<T, TPaddingForCacheContention>
+{
+
 };
