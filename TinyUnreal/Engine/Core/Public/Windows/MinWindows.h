@@ -51,3 +51,52 @@
 
 // Finally now we can include windows.h
 #include <Windows.h>
+
+// WIN32_LEAN_AND_MEAN excludes rarely-used services from windows headers.
+#undef WIN32_LEAN_AND_MEAN
+
+// The below excludes some other unused services from the windows headers -- see windows.h for details.
+#undef NOGDICAPMASKS			// CC_*, LC_*, PC_*, CP_*, TC_*, RC_
+//#undef NOVIRTUALKEYCODES		// VK_*
+//#undef NOWINMESSAGES			// WM_*, EM_*, LB_*, CB_*
+//#undef NOWINSTYLES			// WS_*, CS_*, ES_*, LBS_*, SBS_*, CBS_*
+//#undef NOSYSMETRICS			// SM_*
+//#undef NOMENUS				// MF_*
+//#undef NOICONS				// IDI_*
+//#undef NOKEYSTATES			// MK_*
+//#undef NOSYSCOMMANDS			// SC_*
+//#undef NORASTEROPS			// Binary and Tertiary raster ops
+//#undef NOSHOWWINDOW			// SW_*
+#undef OEMRESOURCE				// OEM Resource values
+#undef NOATOM					// Atom Manager routines
+//#undef NOCLIPBOARD			// Clipboard routines
+//#undef NOCOLOR				// Screen colors
+//#undef NOCTLMGR				// Control and Dialog routines
+//#undef NODRAWTEXT				// DrawText() and DT_*
+//#undef NOGDI					// All GDI #defines and routines
+#undef NOKERNEL				// All KERNEL #defines and routines
+//#undef NOUSER				// All USER #defines and routines
+//#undef NONLS					// All NLS #defines and routines
+//#undef NOMB					// MB_* and MessageBox()
+#undef NOMEMMGR				// GMEM_*, LMEM_*, GHND, LHND, associated routines
+#undef NOMETAFILE				// typedef METAFILEPICT
+#undef NOMINMAX				// Macros min(a,b) and max(a,b)
+//#undef NOMSG					// typedef MSG and associated routines
+#undef NOOPENFILE				// OpenFile(), OemToAnsi, AnsiToOem, and OF_*
+#undef NOSCROLL				// SB_* and scrolling routines
+#undef NOSERVICE				// All Service Controller routines, SERVICE_ equates, etc.
+#undef NOSOUND					// Sound driver routines
+//#undef NOTEXTMETRIC			// typedef TEXTMETRIC and associated routines
+//#undef NOWH					// SetWindowsHook and WH_*
+//#undef NOWINOFFSETS			// GWL_*, GCL_*, associated routines
+#undef NOCOMM					// COMM driver routines
+#undef NOKANJI					// Kanji support stuff.
+#undef NOHELP					// Help engine interface.
+#undef NOPROFILER				// Profiler interface.
+#undef NODEFERWINDOWPOS		// DeferWindowPos routines
+#undef NOMCX					// Modem Configuration Extensions
+#undef NOCRYPT
+#undef NOTAPE
+#undef NOIMAGE
+#undef NOPROXYSTUB
+#undef NORPC
