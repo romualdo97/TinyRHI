@@ -1,4 +1,5 @@
-add_library(Core)
+add_library(Core
+        Public/Windows/MinWindows.h)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core
@@ -124,6 +125,23 @@ if(BUILD_SHARED_LIBS)
 endif()
 
 if(BUILD_WINDOWS)
+    if(MSVC)
+        # Enable Structured Exception Handling for MSVC
+        # EH: Exception handling
+        # s: C++ exceptions are recognized by SEH
+        # c: extern "c" functions are assumed to not throw C++ exceptions
+        # a: SEH exceptions are recognized by standard C++ try/catch blocks
+        target_compile_options(Core PRIVATE /EHsc INTERFACE /EHsc)
+
+        # Tells the compiler to interpret source files as UTF-8 and use UTF-8 for narrow string and character literals. It is equivalent to:
+        # /source-charset:utf-8 /execution-charset:utf-8
+        target_compile_options(Core PRIVATE /utf-8 INTERFACE /utf-8)
+
+        target_compile_definitions(Core PRIVATE PLATFORM_SEH_EXCEPTIONS_DISABLED=0 INTERFACE PLATFORM_SEH_EXCEPTIONS_DISABLED=0)
+    else ()
+        target_compile_definitions(Core PRIVATE PLATFORM_SEH_EXCEPTIONS_DISABLED=1 INTERFACE PLATFORM_SEH_EXCEPTIONS_DISABLED=1)
+    endif()
+
     target_compile_definitions(Core
         PRIVATE     PLATFORM_WINDOWS PLATFORM_DESKTOP
         INTERFACE   PLATFORM_WINDOWS PLATFORM_DESKTOP

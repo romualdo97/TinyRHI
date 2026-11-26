@@ -12,6 +12,35 @@
 	#define DEFAULT_THREADING_SUPPORT 1
 #endif
 
+// ========================================
+// Threads
+// ========================================
+
+FRunnableThread* FGenericPlatformProcess::CreateRunnableThread()
+{
+	// Not implemented cross-platform. Each platform may or may not choose to implement this.
+	return nullptr;
+}
+
+void FGenericPlatformProcess::SetThreadAffinityMask(uint64_t AffinityMask)
+{
+	// Not implemented cross-platform. Each platform may or may not choose to implement this.
+}
+
+void FGenericPlatformProcess::SetThreadPriority(EThreadPriority NewPriority)
+{
+	// Not implemented cross-platform. Each platform may or may not choose to implement this.
+}
+
+void FGenericPlatformProcess::SetThreadName(const FUtf8String& ThreadName)
+{
+	// Not implemented cross-platform. Each platform may or may not choose to implement this.
+}
+
+// ========================================
+// Events
+// ========================================
+
 FEvent* FGenericPlatformProcess::CreateSynchEvent(bool bIsManualReset)
 {
 	TINY_LOG(
@@ -36,7 +65,7 @@ void FGenericPlatformProcess::FlushPoolSyncEvents()
 
 void FGenericPlatformProcess::ReturnSynchEventToPool(FEvent* Event)
 {
-	if( !Event )
+	if (!Event)
 	{
 		return;
 	}

@@ -44,6 +44,7 @@ ELogVerbosity StringToLex(const FUtf8String& Verbosity)
     }
 
     assert(false);
+	return ELogVerbosity::Fatal; // Unreachable, added to handle warning C4715: 'StringToLex': not all control paths return a value in MSVC
 }
 
 bool FLogger::bIsEnabled = false;

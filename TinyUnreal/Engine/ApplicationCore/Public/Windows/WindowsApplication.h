@@ -1,9 +1,9 @@
 ﻿#pragma once
 #if PLATFORM_WINDOWS
-#include <windows.h>
-#include <cstdint>
+#include "Windows/MinWindows.h"
 #include "GenericPlatform/GenericApplication.h"
 #include "Platform.h"
+#include <cstdint>
 
 /**
  * Win32 implementation of an application

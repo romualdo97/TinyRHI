@@ -2,7 +2,7 @@
 #if PLATFORM_WINDOWS
 #include <memory>
 #include <cstdint>
-#include <windows.h>
+#include "Windows/MinWindows.h"
 #include "GenericPlatform/GenericWindow.h"
 
 struct FGenericWindowDefinition;

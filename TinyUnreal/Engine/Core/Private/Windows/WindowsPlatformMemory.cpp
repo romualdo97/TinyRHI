@@ -1,5 +1,5 @@
 ﻿#include <cassert>
-#include <windows.h>
+#include "Windows/MinWindows.h"
 #include "Windows/WindowsPlatformMemory.h"
 
 #include "HAL/MallocBinned2.h"

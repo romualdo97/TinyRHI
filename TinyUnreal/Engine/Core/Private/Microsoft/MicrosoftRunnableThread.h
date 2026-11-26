@@ -1,6 +1,6 @@
 #pragma once
 
-#include <windows.h>
+#include "Windows/MinWindows.h"
 #include "HAL/RunnableThread.h"
 
 /**
@@ -13,6 +13,9 @@ class FRunnableThreadWin :
 {
 	/** The thread handle for the thread. */
 	HANDLE Thread = nullptr;
+
+	/** Guarding works only if debugger is not attached or GAlwaysReportCrash is true. */
+	uint32_t GuardedRun();
 
 	/**
 	 * The real thread entry point. It calls the Init/Run/Exit methods on
@@ -27,9 +30,15 @@ public:
 		::SetThreadPriority(Thread, TranslateThreadPriority(NewPriority));
 	}
 
-	void Suspend(bool bShouldPause) override;
+	void Suspend(bool bShouldPause) override
+	{
 
-	bool Kill(bool bShouldWait) override;
+	}
+
+	bool Kill(bool bShouldWait) override
+	{
+		return false;
+	}
 
 	static int TranslateThreadPriority(EThreadPriority Priority);
 };

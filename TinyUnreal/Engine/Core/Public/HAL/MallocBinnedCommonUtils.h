@@ -1,8 +1,9 @@
 ﻿#pragma once
-#include <cstdint>
 
 #include "MallocBinnedCommon.h"
 #include "PlatformAtomics.h"
+#include <cstdint>
+#include <chrono>
 
 namespace MallocBinnedPrivate
 {
@@ -21,7 +22,7 @@ namespace MallocBinnedPrivate
 		 */
 		bool PushBundle(uint32_t InPoolIndex, FMallocBinnedCommonBase::FBundleNode* InBundle)
 		{
-			constexpr uint32_t NumCachedBundles = FMath::Min<uint32_t>(GMallocBinnedMaxBundlesBeforeRecycle, UE_DEFAULT_GMallocBinnedMaxBundlesBeforeRecycle);
+			constexpr auto NumCachedBundles = FMath::Min<uint32_t>(GMallocBinnedMaxBundlesBeforeRecycle, UE_DEFAULT_GMallocBinnedMaxBundlesBeforeRecycle);
 			for (uint32_t Slot = 0; Slot < NumCachedBundles; ++Slot)
 			{
 				if (Bundles[InPoolIndex].FreeBundles[Slot] == nullptr) // Load the cache entry in a not CAS context

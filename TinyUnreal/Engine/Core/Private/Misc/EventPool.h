@@ -11,7 +11,7 @@
 // Prefetch
 #define PLATFORM_CACHE_LINE_SIZE	64
 
-class FSafeRecyclableEvent  final: public FEvent
+class FSafeRecyclableEvent final : public FEvent
 {
 public:
 	FEvent* InnerEvent;
@@ -26,29 +26,29 @@ public:
 		InnerEvent = nullptr;
 	}
 
-	virtual bool Create(bool bIsManualReset = false) override
+	bool Create(bool bIsManualReset = false) override // NOLINT(*-default-arguments)
 	{
 		// PRAGMA_DISABLE_DEPRECATION_WARNINGS
 		return InnerEvent->Create(bIsManualReset);
 		// PRAGMA_ENABLE_DEPRECATION_WARNINGS
 	}
 
-	virtual bool IsManualReset() override
+	bool IsManualReset() override
 	{
 		return InnerEvent->IsManualReset();
 	}
 
-	virtual void Trigger() override
+	void Trigger() override
 	{
 		InnerEvent->Trigger();
 	}
 
-	virtual void Reset() override
+	void Reset() override
 	{
 		InnerEvent->Reset();
 	}
 
-	virtual bool Wait(uint32 WaitTime, const bool bIgnoreThreadIdleStats = false) override
+	bool Wait(uint32_t WaitTime, const bool bIgnoreThreadIdleStats = false) override // NOLINT(*-default-arguments)
 	{
 		return InnerEvent->Wait(WaitTime, bIgnoreThreadIdleStats);
 	}
@@ -167,4 +167,4 @@ private:
 	/** Holds the collection of recycled events. */
 	TLockFreePointerListUnordered<FEvent, PLATFORM_CACHE_LINE_SIZE> Pool;
 #endif
-}
+};

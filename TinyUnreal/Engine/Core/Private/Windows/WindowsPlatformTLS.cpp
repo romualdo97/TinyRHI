@@ -1,5 +1,5 @@
 ﻿#include "Windows/WindowsPlatformTLS.h"
-#include <windows.h>
+#include "Windows/MinWindows.h"
 
 // Windows allows between min 64 indices and no more than 1088, Unreal editor created their own TLS implementation here
 // because it hit the max limit, but it's only used in editor

@@ -1,5 +1,5 @@
 #pragma once
-#include <windows.h>
+#include "Windows/MinWindows.h"
 #include "HAL/Event.h"
 
 /**

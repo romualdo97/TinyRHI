@@ -9,6 +9,7 @@ FGenericPlatformMemory::EMemoryAllocatorToUse FGenericPlatformMemory::AllocatorT
 FMalloc* FGenericPlatformMemory::BaseAllocator()
 {
 	assert(false && "Not implemented");
+	return nullptr;
 }
 
 const FPlatformMemoryConstants& FGenericPlatformMemory::GetConstants()

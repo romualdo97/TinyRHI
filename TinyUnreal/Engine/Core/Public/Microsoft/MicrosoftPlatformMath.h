@@ -1,8 +1,8 @@
 ﻿#pragma once
 #ifdef PLATFORM_WINDOWS
 #include "GenericPlatform/GenericPlatformMath.h"
+#include "Windows/MinWindows.h"
 #include <cstdint>
-#include <windows.h>
 
 struct FMicrosoftPlatformMathBase : FGenericPlatformMath
 {
