@@ -63,7 +63,7 @@ LRESULT FWindowsApplication::AppWndProc(HWND hwnd, uint32_t msg, WPARAM wParam, 
         case WM_CLOSE:
         {
             TINY_LOG(LogApplicationCore, ELogVerbosity::Log, "Close bypassed");
-            RequestEngineExit();
+            RequestEngineExit(FUtf8String{"User closed the application"});
             return 0;
         }
 

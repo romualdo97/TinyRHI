@@ -22,6 +22,7 @@ class FRunnableThreadWin :
 	 * the runnable object
 	 */
 	uint32_t Run();
+
 public:
 	void SetThreadPriority(EThreadPriority NewPriority) override
 	{
@@ -40,5 +41,29 @@ public:
 		return false;
 	}
 
+	void WaitForCompletion() override;
+
+	bool SetThreadAffinity(const FThreadAffinity& Affinity) override;
+
 	static int TranslateThreadPriority(EThreadPriority Priority);
+
+protected:
+	/**
+	 * Creates the thread with the specified stack size and thread priority.
+	 *
+	 * @param InRunnable The runnable object to execute
+	 * @param InThreadName Name of the thread
+	 * @param InStackSize The size of the stack to create. 0 means use the current thread's stack size
+	 * @param InThreadPri Tells the thread whether it needs to adjust its priority or not. Defaults to normal priority
+	 * @param InThreadAffinityMask The affinity of this thread to existing processors
+	 * @param InCreateFlags Creation flags like exclusivity to symmetric-multi-processors
+	 * @return True if the thread and all of its initialization was successful, false otherwise
+	 */
+	virtual bool CreateInternal(
+		FRunnable* InRunnable,
+		const FUtf8String& InThreadName,
+		uint32_t InStackSize = 0,
+		EThreadPriority InThreadPri = TPri_Normal,
+		uint64_t InThreadAffinityMask = 0,
+		EThreadCreateFlags InCreateFlags = EThreadCreateFlags::None);
 };

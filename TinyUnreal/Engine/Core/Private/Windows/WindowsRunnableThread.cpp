@@ -4,6 +4,17 @@
 #include "HAL/Runnable.h"
 #include "Logging/Log.h"
 
+void FRunnableThreadWin::WaitForCompletion()
+{
+	WaitForSingleObject(Thread, INFINITE);
+}
+
+bool FRunnableThreadWin::SetThreadAffinity(const FThreadAffinity& Affinity)
+{
+	// TODO: Implement
+	return false;
+}
+
 int FRunnableThreadWin::TranslateThreadPriority(EThreadPriority Priority)
 {
 	// If this triggers, 
@@ -28,9 +39,26 @@ int FRunnableThreadWin::TranslateThreadPriority(EThreadPriority Priority)
 	}
 }
 
-// TODO: FRunnableThreadWin::GuardedRun
+bool FRunnableThreadWin::CreateInternal(
+	FRunnable* InRunnable,
+	const FUtf8String& InThreadName,
+	uint32_t InStackSize,
+	EThreadPriority InThreadPri,
+	uint64_t InThreadAffinityMask,
+	EThreadCreateFlags InCreateFlags)
+{
+	// TODO: Implement
+	return false;
+}
+
 
 // TODO: FRunnableThreadWin::SetThreadAffinity
+
+uint32_t FRunnableThreadWin::GuardedRun()
+{
+	// TODO: Implement
+	return 0;
+}
 
 // ReSharper disable once CppMemberFunctionMayBeConst
 uint32_t FRunnableThreadWin::Run()

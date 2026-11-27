@@ -1,5 +1,4 @@
-add_library(Core
-        Public/Windows/MinWindows.h)
+add_library(Core)
 
 # Specify the C++ standard for the entire project
 target_compile_features(Core
@@ -98,6 +97,7 @@ target_sources(
         Public/Containers/LockFreeList.h
         Private/Containers/LockFreeList.cpp
         Public/Misc/SingleThreadEvent.h
+        Public/Misc/SingleThreadRunnable.h
         Private/Misc/EventPool.h
         Public/GenericPlatform/GenericPlatformAffinity.h
         Public/GenericPlatform/GenericPlatformProcess.h
@@ -157,6 +157,8 @@ if(BUILD_WINDOWS)
     target_sources(
         Core
         PRIVATE
+            Public/Windows/MinWindows.h
+
             Public/Windows/WindowsPlatformTLS.h
             Private/Windows/WindowsPlatformTLS.cpp
 
