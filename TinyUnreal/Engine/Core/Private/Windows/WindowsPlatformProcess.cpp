@@ -93,21 +93,25 @@ namespace WindowsPlatformProcessImpl
 
 	static void SetThreadDescription(PCWSTR lpThreadDescription)
 	{
-		// // SetThreadDescription is only available from Windows 10 version 1607 / Windows Server 2016
-		// //
-		// // So in order to be compatible with older Windows versions we probe for the API at runtime
-		// // and call it only if available.
+		// SetThreadDescription is only available from Windows 10 version 1607 / Windows Server 2016
 		//
-		// typedef HRESULT(WINAPI *SetThreadDescriptionFnPtr)(HANDLE hThread, PCWSTR lpThreadDescription);
-		//
+		// So in order to be compatible with older Windows versions we probe for the API at runtime
+		// and call it only if available.
+		
+		typedef HRESULT(WINAPI *SetThreadDescriptionFnPtr)(HANDLE hThread, PCWSTR lpThreadDescription);
+		
 		// PRAGMA_DISABLE_CAST_FUNCTION_TYPE_MISMATCH_WARNINGS
-		// 	static SetThreadDescriptionFnPtr RealSetThreadDescription = (SetThreadDescriptionFnPtr) GetProcAddress(GetModuleHandle(TEXT("kernel32.dll")), "SetThreadDescription");
+		static auto RealSetThreadDescription = 
+			reinterpret_cast<SetThreadDescriptionFnPtr>(
+				GetProcAddress(
+					GetModuleHandle(TEXT("kernel32.dll")),
+					"SetThreadDescription"));
 		// PRAGMA_ENABLE_CAST_FUNCTION_TYPE_MISMATCH_WARNINGS
-		//
-		// 	if (RealSetThreadDescription)
-		// 	{
-		// 		RealSetThreadDescription(::GetCurrentThread(), lpThreadDescription);
-		// 	}
+
+		if (RealSetThreadDescription)
+		{
+			RealSetThreadDescription(::GetCurrentThread(), lpThreadDescription);
+		}
 	}
 
 	static void SetThreadPriority(int NewPriority)
@@ -120,9 +124,9 @@ void FWindowsPlatformProcess::SetThreadName(const FUtf8String& ThreadName)
 {
 	// We try to use the SetThreadDescription API where possible since this
 	// enables thread names in crashdumps and ETW traces
-	// WindowsPlatformProcessImpl::SetThreadDescription(TCHAR_TO_WCHAR(ThreadName));
-	//
-	// WindowsPlatformProcessImpl::SetThreadName(TCHAR_TO_ANSI(ThreadName));
+	WindowsPlatformProcessImpl::SetThreadDescription(ThreadName.ToWide().c_str());
+
+	WindowsPlatformProcessImpl::SetThreadName(*ThreadName);
 }
 
 bool FWindowsPlatformProcess::SetProcessAffinity(uint32_t NumCoresForAffinity, bool bPhysicalCoresOnly)

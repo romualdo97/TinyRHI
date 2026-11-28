@@ -65,6 +65,10 @@ target_sources(
 
         Public/GenericPlatform/GenericPlatformTLS.h
         Public/GenericPlatform/GenericPlatformMath.h
+        
+        # PlatformMisc like NumCores
+        Public/GenericPlatform/GenericPlatformMisc.h
+        Private/GenericPlatform/GenericPlatformMisc.cpp
 
         Public/HAL/TinyUnrealMemory.h
         Private/HAL/TinyUnrealMemory.cpp
@@ -80,6 +84,8 @@ target_sources(
 
         Public/HAL/MallocBinned2.h
         Private/HAL/MallocBinned2.cpp
+        
+        Public/HAL/PlatformMisc.h
 
         Public/HAL/PlatformTLS.h
         Public/HAL/PlatformMemory.h
@@ -178,6 +184,10 @@ if(BUILD_WINDOWS)
             Private/Windows/WindowsEvent.h
             Public/Windows/WindowsPlatformProcess.h
             Private/Windows/WindowsPlatformProcess.cpp
+            
+            # Misc
+            Public/Windows/WindowsPlatformMisc.h
+            Private/Windows/WindowsPlatformMisc.cpp
     )
 endif()
 

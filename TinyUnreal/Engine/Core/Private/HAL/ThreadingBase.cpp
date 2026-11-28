@@ -351,6 +351,7 @@ FRunnableThread* FRunnableThread::Create(
 	uint64_t InThreadAffinityMask,
 	EThreadCreateFlags InCreateFlags)
 {
+	assert(InRunnable &&"Needs a runnable object");
 	bool bCreateRealThread = FPlatformProcess::SupportsMultithreading();
 
 	FRunnableThread* NewThread = nullptr;

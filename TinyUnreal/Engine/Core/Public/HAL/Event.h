@@ -63,7 +63,22 @@ public:
 	 * @return true if the event was triggered, false if the wait timed out.
 	 */
 	virtual bool Wait(uint32_t WaitTime, /*const*/ bool bIgnoreThreadIdleStats /*= false*/) = 0;
+	
+	/**
+	 * Waits the specified amount of time for the event to be triggered.
+	 *
+	 * A wait time of MAX_uint32 is treated as infinite wait.
+	 *
+	 * @param WaitTime The time to wait (in milliseconds).
+	 * @return true if the event was triggered, false if the wait timed out.
+	 */
+	virtual bool Wait(uint32_t WaitTime)
+	{
+		// romu: added to avoid default values in parameters of virtual methods
+		return Wait(WaitTime, /*bIgnoreThreadIdleStats*/ false);
+	}
 
+	
 	/**
 	 * Waits an infinite amount of time for the event to be triggered.
 	 *

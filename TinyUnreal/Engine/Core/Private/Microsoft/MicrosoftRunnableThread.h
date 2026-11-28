@@ -11,6 +11,12 @@
 class FRunnableThreadWin :
 	public FRunnableThread
 {
+	/**
+	 * The thread entry point. Simply forwards the call on to the right
+	 * thread main function
+	 */
+	static ::DWORD WINAPI _ThreadProc(LPVOID pThis); // NOLINT(*-reserved-identifier)
+	
 	/** The thread handle for the thread. */
 	HANDLE Thread = nullptr;
 
@@ -24,22 +30,11 @@ class FRunnableThreadWin :
 	uint32_t Run();
 
 public:
-	void SetThreadPriority(EThreadPriority NewPriority) override
-	{
-		// https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadpriority
-		// https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities
-		::SetThreadPriority(Thread, TranslateThreadPriority(NewPriority));
-	}
+	void SetThreadPriority(EThreadPriority NewPriority) override;
 
-	void Suspend(bool bShouldPause) override
-	{
+	void Suspend(bool bShouldPause) override;
 
-	}
-
-	bool Kill(bool bShouldWait) override
-	{
-		return false;
-	}
+	bool Kill(bool bShouldWait) override;
 
 	void WaitForCompletion() override;
 
@@ -59,11 +54,11 @@ protected:
 	 * @param InCreateFlags Creation flags like exclusivity to symmetric-multi-processors
 	 * @return True if the thread and all of its initialization was successful, false otherwise
 	 */
-	virtual bool CreateInternal(
+	bool CreateInternal(
 		FRunnable* InRunnable,
 		const FUtf8String& InThreadName,
-		uint32_t InStackSize = 0,
-		EThreadPriority InThreadPri = TPri_Normal,
-		uint64_t InThreadAffinityMask = 0,
-		EThreadCreateFlags InCreateFlags = EThreadCreateFlags::None);
+		uint32_t InStackSize,
+		EThreadPriority InThreadPri,
+		uint64_t InThreadAffinityMask,
+		EThreadCreateFlags InCreateFlags) override;
 };

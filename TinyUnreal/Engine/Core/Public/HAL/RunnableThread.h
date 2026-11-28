@@ -158,10 +158,23 @@ protected:
 	virtual bool CreateInternal(
 		FRunnable* InRunnable,
 		const FUtf8String& InThreadName,
-		uint32_t InStackSize = 0,
-		EThreadPriority InThreadPri = TPri_Normal,
-		uint64_t InThreadAffinityMask = 0,
-		EThreadCreateFlags InCreateFlags = EThreadCreateFlags::None) = 0;
+		uint32_t InStackSize,
+		EThreadPriority InThreadPri,
+		uint64_t InThreadAffinityMask,
+		EThreadCreateFlags InCreateFlags) = 0;
+	
+	/**
+	 * Creates the thread with the specified stack size and thread priority.
+	 *
+	 * @param InRunnable The runnable object to execute
+	 * @param InThreadName Name of the thread
+	 * @return True if the thread and all of its initialization was successful, false otherwise
+	 */
+	bool CreateInternal(FRunnable* InRunnable, const FUtf8String& InThreadName)
+	{
+		// romu: Created to handle Clang-Tidy: Default arguments on virtual or override methods are prohibited, note that this overload one it's not virtual
+		return CreateInternal(InRunnable, InThreadName, 0, EThreadPriority::TPri_Normal, 0, EThreadCreateFlags::None);
+	}
 
 	/** Stores this instance in the runnable thread TLS slot. */
 	MODULE_API void SetTls();
